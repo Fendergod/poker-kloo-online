@@ -60,10 +60,10 @@
     }
   }
   function enterG(){
+    if(typeof closeSplash==="function"){try{closeSplash();}catch(e){}}
     const sp=document.getElementById("splash");if(sp)sp.style.display="none";
     const rt=document.getElementById("root");if(rt)rt.style.display="block";
     if(typeof splashVisible!=="undefined")splashVisible=false;
-    if(typeof appStarted!=="undefined")appStarted=true;
     try{if(typeof buildUI==="function"&&!document.querySelector(".p-name"))buildUI();}catch(e){}
     try{if(typeof fitStage==="function")fitStage();}catch(e){}
     syncUI(st,true);
@@ -72,16 +72,13 @@
     const m=document.getElementById("modal-onl-lobby");
     if(m&&m.style.display!=="none")return;
     const sp=document.getElementById("splash");
-    if(sp&&sp.style.display!=="none"&&!e.target.closest("#sp-snd,#sp-set,#sp-fs,#sp-fs-btn,#modal-settings,#modal-leaders,#modal-rules")){
+    if(sp&&sp.style.display!=="none"&&!e.target.closest("#sp-yt,#sp-mute,#sp-gear,#sp-snd,#sp-set,#sp-fs,#sp-fs-btn,#modal-settings,#modal-leaders,#modal-rules")){
       e.stopImmediatePropagation();e.preventDefault();openLobby();
     }
   },true);
   function mountSw(){
-    document.querySelectorAll("#splash *,#splash-hint").forEach(el=>{
-      if(el.children.length===0&&el.textContent&&el.textContent.includes("ВХОДА В ИГРУ")){
-        el.textContent=el.textContent.replace("ВХОДА В ИГРУ","ВХОДА В ОНЛАЙН");
-      }
-    });
+    const sh=document.getElementById("splash-hint");
+    if(sh&&sh.innerHTML.includes("ВХОДА В ИГРУ"))sh.innerHTML=sh.innerHTML.replace("ВХОДА В ИГРУ","ВХОДА В ОНЛАЙН");
     const box=document.querySelector("#modal-settings .modal-box"),btn=box?.querySelector("button[onclick*='openLeaders']");
     if(!box||!btn||document.getElementById("sw-onl-dice"))return;
     const rw=document.createElement("div");rw.className="t-row";
