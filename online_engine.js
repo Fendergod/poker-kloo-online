@@ -197,3 +197,87 @@
   }, 450);
   setInterval(async () => { mountDiceSwitch(); if (pushLock || isRollingLocal || mySlot === -1) return; const st = await fetchRoom(); if (!st) return; const pr = roomState?.rollingUntil || 0; roomState = st; if (st.rollingUntil > Date.now() && st.rollingUntil !== pr && mySlot !== st.activeTurn) { isRollingLocal = true; runAnim(st.dice, st.rollSpeeds, () => { isRollingLocal = false; applyRemote(roomState, true); }); } else applyRemote(st, false); }, 900);
 })();
+  async function roll4s() {
+    if (!roomState || mySlot !== roomState.activeTurn || isRollingLocal || roomState.rollCount >= 3) return;
+    isRollingLocal = true; const nr = roomState.rollCount + 1, sp = [0,1,2,3,4].map(() => 0.55 + Math.random()*1.15);
+    const fin = roomState.dice.map((c, i) => (roomState.frozen[i] && nr > 1) ? c : ((crypto.getRandomValues(new Uint32Array(1))[0] % 6) + 1));
+    roomState.rollingUntil = Date.now() + 4000; roomState.rollSpeeds = sp; roomState.rollCount = nr; await saveRoom(roomState);
+    runAnim(fin, sp, async () => { roomState.dice = fin; roomState.rollingUntil = 0; isRollingLocal = false; await saveRoom(roomState); renderDock(); });
+  }
+  function runAnim(fin, sp, cb) {
+    rollTimers.forEach(clearInterval); rollTimers = []; const st = Date.now();
+    for (let i = 0; i < 5; i++) {
+      if (roomState.frozen[i] && roomState.rollCount > 1) continue;
+      const stop = st + Math.round(4000 * (0.68 + 0.32 * (sp[i] / 1.7)));
+      rollTimers.push(setInterval(() => { roomState.dice[i] = Date.now() >= stop ? fin[i] : (Math.floor(Math.random()*6)+1); const el = document.querySelector(`.onl-die[data-i="${i}"]`); if (el) el.innerHTML = dieSVG(roomState.dice[i], false); }, Math.max(55, Math.round(95 / sp[i]))));
+    }
+    setTimeout(() => { rollTimers.forEach(clearInterval); rollTimers = []; if (cb) cb(); }, 4050);
+  }
+  async function passTurn() {
+    if (!roomState || mySlot !== roomState.activeTurn || isRollingLocal) return;
+    if (roomState.digitalDice && !turnEditedCell) return alert("Сначала запишите очки в свою колонку!");
+    turnEditedCell = null; roomState.rollCount = 0; roomState.frozen = [false,false,false,false,false]; roomState.activeTurn = getNextTurn(roomState, roomState.activeTurn);
+    if (typeof selR !== "undefined") { selR = -1; selC = -1; } await saveRoom(roomState); applyRemote(roomState, true);
+  }
+  function applyRemote(st, force) {
+    if (!st) return; const h = JSON.stringify({g:st.grid,p:st.players,t:st.activeTurn,d:st.dice,f:st.frozen,r:st.rollCount,dd:st.digitalDice});
+    if (!force && h === lastSyncHash) return; lastSyncHash = h;
+    for (let r = 0; r < 16; r++) for (let c = 0; c < 12; c++) grid[r][c] = st.grid[r][c] || "";
+    for (let i = 0; i < 4; i++) players[i] = st.players[i] || ("ИГРОК-"+(i+1));
+    if (typeof refreshAll === "function") refreshAll();
+    document.querySelectorAll(".p-name").forEach((el, i) => { if ((i%4)===st.activeTurn) { el.style.setProperty("background","#146c38","important"); el.style.setProperty("color","#FFF","important"); } else if (!el.classList.contains("leader")) { el.style.removeProperty("background"); el.style.removeProperty("color"); } });
+    const sw = document.getElementById("sw-onl-dice"), lr = document.getElementById("lbl-dice-real"), ld = document.getElementById("lbl-dice-dig");
+    if (sw) sw.classList.toggle("on", Boolean(st.digitalDice));
+    if (lr) lr.classList.toggle("act", !st.digitalDice);
+    if (ld) ld.classList.toggle("act", Boolean(st.digitalDice));
+    renderDock();
+  }
+  setTimeout(() => {
+    mountDiceSwitch();
+    if (typeof selectCell === "function") { const _s = selectCell; selectCell = function(r, c) { if (roomState && (mySlot === 99 || Math.floor(c/3) !== mySlot || mySlot !== roomState.activeTurn || (turnEditedCell && (turnEditedCell.r!==r || turnEditedCell.c!==c)))) return; return _s.apply(this, arguments); }; }
+    if (typeof sanitizeCell === "function") { const _z = sanitizeCell; sanitizeCell = function(r, c) { _z.apply(this, arguments); if (!roomState || mySlot < 0 || mySlot > 3) return; const v = (grid[r][c]||"").trim(); if (!v) { if (turnEditedCell?.r===r && turnEditedCell?.c===c) turnEditedCell = null; } else { if (roomState.digitalDice && !getAllowedByDice(r, roomState.dice, roomState.rollCount).includes(+v)) { grid[r][c] = ""; return; } turnEditedCell = {r, c}; setTimeout(() => { if (typeof portKbdVis!=="undefined") portKbdVis=false; const pk=document.getElementById("port-kbd-overlay"); if (pk) pk.style.display="none"; if (typeof selR!=="undefined"){selR=-1;selC=-1;} renderDock(); }, 160); } roomState.grid = grid.map(rw=>rw.slice()); roomState.players = players.slice(); saveRoom(roomState); }; }
+  }, 450);
+  setInterval(async () => { mountDiceSwitch(); if (pushLock || isRollingLocal || mySlot === -1) return; const st = await fetchRoom(); if (!st) return; const pr = roomState?.rollingUntil || 0; roomState = st; if (st.rollingUntil > Date.now() && st.rollingUntil !== pr && mySlot !== st.activeTurn) { isRollingLocal = true; runAnim(st.dice, st.rollSpeeds, () => { isRollingLocal = false; applyRemote(roomState, true); }); } else applyRemote(st, false); }, 900);
+})();
+  async function roll4s() {
+    if (!roomState || mySlot !== roomState.activeTurn || isRollingLocal || roomState.rollCount >= 3) return;
+    isRollingLocal = true; const nr = roomState.rollCount + 1, sp = [0,1,2,3,4].map(() => 0.55 + Math.random()*1.15);
+    const fin = roomState.dice.map((c, i) => (roomState.frozen[i] && nr > 1) ? c : ((crypto.getRandomValues(new Uint32Array(1))[0] % 6) + 1));
+    roomState.rollingUntil = Date.now() + 4000; roomState.rollSpeeds = sp; roomState.rollCount = nr; await saveRoom(roomState);
+    runAnim(fin, sp, async () => { roomState.dice = fin; roomState.rollingUntil = 0; isRollingLocal = false; await saveRoom(roomState); renderDock(); });
+  }
+  function runAnim(fin, sp, cb) {
+    rollTimers.forEach(clearInterval); rollTimers = []; const st = Date.now();
+    for (let i = 0; i < 5; i++) {
+      if (roomState.frozen[i] && roomState.rollCount > 1) continue;
+      const stop = st + Math.round(4000 * (0.68 + 0.32 * (sp[i] / 1.7)));
+      rollTimers.push(setInterval(() => { roomState.dice[i] = Date.now() >= stop ? fin[i] : (Math.floor(Math.random()*6)+1); const el = document.querySelector(`.onl-die[data-i="${i}"]`); if (el) el.innerHTML = dieSVG(roomState.dice[i], false); }, Math.max(55, Math.round(95 / sp[i]))));
+    }
+    setTimeout(() => { rollTimers.forEach(clearInterval); rollTimers = []; if (cb) cb(); }, 4050);
+  }
+  async function passTurn() {
+    if (!roomState || mySlot !== roomState.activeTurn || isRollingLocal) return;
+    if (roomState.digitalDice && !turnEditedCell) return alert("Сначала запишите очки в свою колонку!");
+    turnEditedCell = null; roomState.rollCount = 0; roomState.frozen = [false,false,false,false,false]; roomState.activeTurn = getNextTurn(roomState, roomState.activeTurn);
+    if (typeof selR !== "undefined") { selR = -1; selC = -1; } await saveRoom(roomState); applyRemote(roomState, true);
+  }
+  function applyRemote(st, force) {
+    if (!st) return; const h = JSON.stringify({g:st.grid,p:st.players,t:st.activeTurn,d:st.dice,f:st.frozen,r:st.rollCount,dd:st.digitalDice});
+    if (!force && h === lastSyncHash) return; lastSyncHash = h;
+    for (let r = 0; r < 16; r++) for (let c = 0; c < 12; c++) grid[r][c] = st.grid[r][c] || "";
+    for (let i = 0; i < 4; i++) players[i] = st.players[i] || ("ИГРОК-"+(i+1));
+    if (typeof refreshAll === "function") refreshAll();
+    document.querySelectorAll(".p-name").forEach((el, i) => { if ((i%4)===st.activeTurn) { el.style.setProperty("background","#146c38","important"); el.style.setProperty("color","#FFF","important"); } else if (!el.classList.contains("leader")) { el.style.removeProperty("background"); el.style.removeProperty("color"); } });
+    const sw = document.getElementById("sw-onl-dice"), lr = document.getElementById("lbl-dice-real"), ld = document.getElementById("lbl-dice-dig");
+    if (sw) sw.classList.toggle("on", Boolean(st.digitalDice));
+    if (lr) lr.classList.toggle("act", !st.digitalDice);
+    if (ld) ld.classList.toggle("act", Boolean(st.digitalDice));
+    renderDock();
+  }
+  setTimeout(() => {
+    mountDiceSwitch();
+    if (typeof selectCell === "function") { const _s = selectCell; selectCell = function(r, c) { if (roomState && (mySlot === 99 || Math.floor(c/3) !== mySlot || mySlot !== roomState.activeTurn || (turnEditedCell && (turnEditedCell.r!==r || turnEditedCell.c!==c)))) return; return _s.apply(this, arguments); }; }
+    if (typeof sanitizeCell === "function") { const _z = sanitizeCell; sanitizeCell = function(r, c) { _z.apply(this, arguments); if (!roomState || mySlot < 0 || mySlot > 3) return; const v = (grid[r][c]||"").trim(); if (!v) { if (turnEditedCell?.r===r && turnEditedCell?.c===c) turnEditedCell = null; } else { if (roomState.digitalDice && !getAllowedByDice(r, roomState.dice, roomState.rollCount).includes(+v)) { grid[r][c] = ""; return; } turnEditedCell = {r, c}; setTimeout(() => { if (typeof portKbdVis!=="undefined") portKbdVis=false; const pk=document.getElementById("port-kbd-overlay"); if (pk) pk.style.display="none"; if (typeof selR!=="undefined"){selR=-1;selC=-1;} renderDock(); }, 160); } roomState.grid = grid.map(rw=>rw.slice()); roomState.players = players.slice(); saveRoom(roomState); }; }
+  }, 450);
+  setInterval(async () => { mountDiceSwitch(); if (pushLock || isRollingLocal || mySlot === -1) return; const st = await fetchRoom(); if (!st) return; const pr = roomState?.rollingUntil || 0; roomState = st; if (st.rollingUntil > Date.now() && st.rollingUntil !== pr && mySlot !== st.activeTurn) { isRollingLocal = true; runAnim(st.dice, st.rollSpeeds, () => { isRollingLocal = false; applyRemote(roomState, true); }); } else applyRemote(st, false); }, 900);
+})();
