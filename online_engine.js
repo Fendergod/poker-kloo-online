@@ -68,14 +68,17 @@
     try{if(typeof fitStage==="function")fitStage();}catch(e){}
     syncUI(st,true);
   }
-  document.addEventListener("click",e=>{
-    const m=document.getElementById("modal-onl-lobby");
-    if(m&&m.style.display!=="none")return;
-    const sp=document.getElementById("splash");
-    if(sp&&sp.style.display!=="none"&&!e.target.closest("#sp-yt,#sp-mute,#sp-gear,#sp-snd,#sp-set,#sp-fs,#sp-fs-btn,#modal-settings,#modal-leaders,#modal-rules")){
-      e.stopImmediatePropagation();e.preventDefault();openLobby();
-    }
-  },true);
+  ["pointerdown","mousedown","click"].forEach(evName=>{
+    document.addEventListener(evName,e=>{
+      const m=document.getElementById("modal-onl-lobby");
+      if(m&&m.style.display!=="none")return;
+      const sp=document.getElementById("splash");
+      if(sp&&sp.style.display!=="none"&&!e.target.closest("#sp-yt,#sp-mute,#sp-gear,#sp-snd,#sp-set,#sp-fs,#sp-fs-btn,#modal-settings,#modal-leaders,#modal-rules")){
+        e.stopImmediatePropagation();e.preventDefault();
+        if(evName==="click"||evName==="pointerdown")openLobby();
+      }
+    },true);
+  });
   function mountSw(){
     const sh=document.getElementById("splash-hint");
     if(sh&&sh.innerHTML.includes("ВХОДА В ИГРУ"))sh.innerHTML=sh.innerHTML.replace("ВХОДА В ИГРУ","ВХОДА В ОНЛАЙН");
