@@ -31,14 +31,64 @@
   
   async function openLobby(){
     let m=document.getElementById("modal-onl-lobby");
-    if(!m){m=document.createElement("div");m.id="modal-onl-lobby";m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:1200;display:flex;align-items:center;justify-content:center;padding:14px;";m.innerHTML=`<div style="background:#141414;border:2.5px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:360px;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;"><div style="color:#FFD54F;font-size:20px;font-weight:900;margin-bottom:10px;">ОНЛАЙН-СТОЛ</div><div id="onl-seats" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><button id="onl-watch" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #888;background:#222;color:#EEE;font-weight:bold;">НАБЛЮДАТЬ</button><button id="onl-back" style="padding:10px 14px;border-radius:10px;border:1.5px solid #666;background:#1a1a1a;color:#AAA;font-weight:bold;">НАЗАД</button></div></div>`;document.body.appendChild(m);document.getElementById("onl-watch").onclick=()=>{slot=99;m.style.display="none";enterG();};document.getElementById("onl-back").onclick=()=>m.style.display="none";}
-    m.style.display="flex";const list=document.getElementById("onl-seats");list.innerHTML="Подключение к столу...";const s=await getR();if(!s){list.innerHTML="Ошибка Firebase";return;}st=s;const inp=[0,1,2,3].some(p=>cntF(s.grid,p)>=3);list.innerHTML="";
-    for(let i=0;i<4;i++){const seat=s.seats[i],mine=seat?.uid===UID,occ=seat&&!seat.left&&!mine,lock=!seat&&inp,b=document.createElement("button");b.style.cssText=`width:100%;padding:11px;border-radius:10px;font-family:inherit;font-weight:900;font-size:14px;display:flex;justify-content:space-between;background:${mine?"#146c38":occ?"#2a1a1a":"#1e241b"};border:2px solid ${mine?"#FFD54F":occ?"#633":lock?"#444":"#4CAF50"};color:${lock?"#666":"#FFF"};`;b.innerHTML=`<span>${s.players[i]}</span><span style="font-size:11px;">${mine?"ВЕРНУТЬСЯ":occ?"ЗАНЯТО":lock?"ИДЁТ ИГРА":"СЕСТЬ"}</span>`;b.onclick=async()=>{if(lock||(occ&&!confirm("Занять место?")))return;slot=i;s.seats[i]={uid:UID,name:s.players[i],left:false};await putR(s);m.style.display="none";enterG();};list.appendChild(b);}
+    if(!m){
+      m=document.createElement("div");m.id="modal-onl-lobby";
+      m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:1200;display:flex;align-items:center;justify-content:center;padding:14px;";
+      m.innerHTML=`<div style="background:#141414;border:2.5px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:360px;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;"><div style="color:#FFD54F;font-size:20px;font-weight:900;margin-bottom:10px;">ОНЛАЙН-СТОЛ</div><div id="onl-seats" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><button id="onl-watch" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #888;background:#222;color:#EEE;font-weight:bold;">НАБЛЮДАТЬ</button><button id="onl-back" style="padding:10px 14px;border-radius:10px;border:1.5px solid #666;background:#1a1a1a;color:#AAA;font-weight:bold;">НАЗАД</button></div></div>`;
+      document.body.appendChild(m);
+      document.getElementById("onl-watch").onclick=(ev)=>{ev.stopPropagation();slot=99;m.style.display="none";enterG();};
+      document.getElementById("onl-back").onclick=(ev)=>{ev.stopPropagation();m.style.display="none";};
+    }
+    m.style.display="flex";
+    const list=document.getElementById("onl-seats");
+    list.innerHTML="Подключение к столу...";
+    const s=await getR();
+    if(!s){list.innerHTML="Ошибка связи с Firebase";return;}
+    st=s;const inp=[0,1,2,3].some(p=>cntF(s.grid,p)>=3);list.innerHTML="";
+    for(let i=0;i<4;i++){
+      const seat=s.seats[i],mine=seat&&seat.uid===UID,occ=seat&&!seat.left&&!mine,lock=!seat&&inp;
+      const b=document.createElement("button");
+      b.style.cssText=`width:100%;padding:11px;border-radius:10px;font-family:inherit;font-weight:900;font-size:14px;display:flex;justify-content:space-between;cursor:pointer;background:${mine?"#146c38":occ?"#2a1a1a":"#1e241b"};border:2px solid ${mine?"#FFD54F":occ?"#633":lock?"#444":"#4CAF50"};color:${lock?"#666":"#FFF"};`;
+      b.innerHTML=`<span>${s.players[i]}</span><span style="font-size:11px;">${mine?"ВЕРНУТЬСЯ":occ?"ЗАНЯТО":lock?"ИДЁТ ИГРА":"СЕСТЬ"}</span>`;
+      b.onclick=async(ev)=>{
+        ev.stopPropagation();
+        if(lock||(occ&&!confirm("Место занято. Занять его?")))return;
+        slot=i;s.seats[i]={uid:UID,name:s.players[i],left:false};
+        await putR(s);m.style.display="none";enterG();
+      };
+      list.appendChild(b);
+    }
   }
-  function enterG(){const sp=document.getElementById("splash");if(sp)sp.style.display="none";const rt=document.getElementById("root");if(rt)rt.style.display="block";if(typeof splashVisible!=="undefined")splashVisible=false;if(typeof fitStage==="function")fitStage();syncUI(st,true);}
-  document.addEventListener("click",e=>{const sp=document.getElementById("splash");if(sp&&sp.style.display!=="none"&&!e.target.closest("#modal-onl-lobby,#sp-snd,#sp-set,#sp-fs,#sp-fs-btn")){e.stopImmediatePropagation();e.preventDefault();openLobby();}},true);
-  function mountSw(){const sh=document.getElementById("splash-hint");if(sh&&sh.innerHTML.includes("ВХОДА В ИГРУ"))sh.innerHTML=sh.innerHTML.replace("ВХОДА В ИГРУ","ВХОДА В ОНЛАЙН");const box=document.querySelector("#modal-settings .modal-box"),btn=box?.querySelector("button[onclick*='openLeaders']");if(!box||!btn||document.getElementById("sw-onl-dice"))return;const rw=document.createElement("div");rw.className="t-row";rw.innerHTML=`<div id="lbl-dice-real" class="t-lbl left act">РЕАЛЬНЫЕ<br>КУБИКИ</div><div id="sw-onl-dice" class="t-sw"><div class="t-knob"></div></div><div id="lbl-dice-dig" class="t-lbl right">ЦИФРОВЫЕ<br>КУБИКИ</div>`;box.insertBefore(rw,btn);document.getElementById("sw-onl-dice").onclick=async()=>{if(!st)st=await getR()||defSt();st.dig=!st.dig;st.rc=0;st.frz=[false,false,false,false,false];await putR(st);syncUI(st,true);};}
-
+  function enterG(){
+    const sp=document.getElementById("splash");if(sp)sp.style.display="none";
+    const rt=document.getElementById("root");if(rt)rt.style.display="block";
+    if(typeof splashVisible!=="undefined")splashVisible=false;
+    if(typeof appStarted!=="undefined")appStarted=true;
+    try{if(typeof buildUI==="function"&&!document.querySelector(".p-name"))buildUI();}catch(e){}
+    try{if(typeof fitStage==="function")fitStage();}catch(e){}
+    syncUI(st,true);
+  }
+  document.addEventListener("click",e=>{
+    const m=document.getElementById("modal-onl-lobby");
+    if(m&&m.style.display!=="none")return;
+    const sp=document.getElementById("splash");
+    if(sp&&sp.style.display!=="none"&&!e.target.closest("#sp-snd,#sp-set,#sp-fs,#sp-fs-btn,#modal-settings,#modal-leaders,#modal-rules")){
+      e.stopImmediatePropagation();e.preventDefault();openLobby();
+    }
+  },true);
+  function mountSw(){
+    document.querySelectorAll("#splash *,#splash-hint").forEach(el=>{
+      if(el.children.length===0&&el.textContent&&el.textContent.includes("ВХОДА В ИГРУ")){
+        el.textContent=el.textContent.replace("ВХОДА В ИГРУ","ВХОДА В ОНЛАЙН");
+      }
+    });
+    const box=document.querySelector("#modal-settings .modal-box"),btn=box?.querySelector("button[onclick*='openLeaders']");
+    if(!box||!btn||document.getElementById("sw-onl-dice"))return;
+    const rw=document.createElement("div");rw.className="t-row";
+    rw.innerHTML=`<div id="lbl-dice-real" class="t-lbl left act">РЕАЛЬНЫЕ<br>КУБИКИ</div><div id="sw-onl-dice" class="t-sw"><div class="t-knob"></div></div><div id="lbl-dice-dig" class="t-lbl right">ЦИФРОВЫЕ<br>КУБИКИ</div>`;
+    box.insertBefore(rw,btn);
+    document.getElementById("sw-onl-dice").onclick=async()=>{if(!st)st=await getR()||defSt();st.dig=!st.dig;st.rc=0;st.frz=[false,false,false,false,false];await putR(st);syncUI(st,true);};
+  }
   function dock(){
     let d=document.getElementById("onl-dice-dock");if(!d){const sg=document.getElementById("stage");if(!sg)return;d=document.createElement("div");d.id="onl-dice-dock";sg.appendChild(d);}if(!st)return;
     const isP=document.getElementById("stage")?.classList.contains("port"),myT=slot===st.turn;
