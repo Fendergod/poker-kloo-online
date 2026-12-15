@@ -29,11 +29,12 @@
   const thumbSVG=dis=>`<svg viewBox="0 0 100 100" style="width:74%;height:74%;margin:auto;display:block;"><path d="M22 48 H36 V84 H22 Z M42 48 L56 20 C59 15,66 17,65 24 L62 42 H80 C86 42,89 48,87 54 L80 78 C78 82,74 84,69 84 H42 Z" fill="none" stroke="${dis?"#666":"#4CAF50"}" stroke-width="5.5" stroke-linejoin="round"/></svg>`;
 
   
+  window.openLobby=openLobby;
   async function openLobby(){
     let m=document.getElementById("modal-onl-lobby");
     if(!m){
       m=document.createElement("div");m.id="modal-onl-lobby";
-      m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:1200;display:flex;align-items:center;justify-content:center;padding:14px;";
+      m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:999999;display:flex;align-items:center;justify-content:center;padding:14px;";
       m.innerHTML=`<div style="background:#141414;border:2.5px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:360px;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;"><div style="color:#FFD54F;font-size:20px;font-weight:900;margin-bottom:10px;">ОНЛАЙН-СТОЛ</div><div id="onl-seats" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><button id="onl-watch" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #888;background:#222;color:#EEE;font-weight:bold;">НАБЛЮДАТЬ</button><button id="onl-back" style="padding:10px 14px;border-radius:10px;border:1.5px solid #666;background:#1a1a1a;color:#AAA;font-weight:bold;">НАЗАД</button></div></div>`;
       document.body.appendChild(m);
       document.getElementById("onl-watch").onclick=(ev)=>{ev.stopPropagation();slot=99;m.style.display="none";enterG();};

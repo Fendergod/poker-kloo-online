@@ -416,7 +416,7 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   <div id="stage" class="land light"></div>
   <button id="leader-close" onclick="exitLeaderView()">✕</button>
 </div>
-<div id="splash" onclick="onSplashClick(event)">
+<div id="splash" onclick="if(!event.target.closest('#sp-yt,#sp-mute,#sp-gear,#sp-snd,#sp-set,#sp-fs,#sp-fs-btn')&&window.openLobby)window.openLobby()">
   <img id="splash-img" src="Zastavka.png" alt="">
   <div id="splash-hint">НАЖМИТЕ ДЛЯ ВХОДА В ОНЛАЙН</div>
   <div id="sp-yt" onclick="openYouTube(event)"></div>
@@ -1949,6 +1949,6 @@ html, body, #root, #stage { height: 100dvh !important; max-height: 100dvh !impor
   }
 })();
 </script>
-<script src="online_engine.js?v=19"></script>
+<script src="online_engine.js?v=20"></script>
 </body>
 </html>
