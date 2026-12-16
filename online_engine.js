@@ -7,12 +7,29 @@
   try{savedNick=(localStorage.getItem("pk_nick")||MY_NAME||"").slice(0,7);}catch(e){savedNick=(MY_NAME||"").slice(0,7);}
   const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:false,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],catchup:null,joinRequest:null,joinResult:null,ts:Date.now()});
   async function getR(){
-    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));return s;}catch(e){return null;}
+    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.players=Array.from({length:4},(_,i)=>s.seats[i]?String(d.players?.[i]||s.seats[i].name||("ИГРОК-"+(i+1))).slice(0,7):("ИГРОК-"+(i+1)));s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));return s;}catch(e){return null;}
   }
   async function putR(s){lock=true;s.ts=Date.now();st=s;hash=JSON.stringify({g:s.grid,p:s.players,s:s.seats,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig});try{await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});}finally{setTimeout(()=>{lock=false;},240);}}
   const isAway=seat=>Boolean(seat&&(seat.away||(seat.ping&&(Date.now()-seat.ping>6500))));
   const cntF=(g,p)=>{let c=0;for(let r=0;r<16;r++)for(let k=0;k<3;k++)if((g[r][p*3+k]||"").trim()!=="")c++;return c;};
   const nxtT=(s,cur)=>{for(let k=1;k<=4;k++){const c=(cur+k)%4,seat=s.seats[c];if((seat||cntF(s.grid,c)>0)&&cntF(s.grid,c)<48)return c;}return cur;};
+  // Keep occupied seats compact: seat 1..N, with only the final seat(s) empty.
+  function compactSeats(s, leaving){
+    const oldSeats=s.seats.slice(), oldPlayers=s.players.slice(), oldGrid=s.grid.map(r=>r.slice());
+    const currentUid=oldSeats[s.turn]?.uid||null;
+    const entries=[];
+    for(let i=0;i<4;i++) if(i!==leaving && oldSeats[i]) entries.push({old:i,seat:oldSeats[i],name:oldPlayers[i]||oldSeats[i].name||('ИГРОК-'+(i+1))});
+    s.seats=[null,null,null,null]; s.players=['ИГРОК-1','ИГРОК-2','ИГРОК-3','ИГРОК-4'];
+    s.grid=Array.from({length:16},()=>Array(12).fill(''));
+    const remap={};
+    entries.forEach((e,n)=>{const ni=n;remap[e.old]=ni;s.seats[ni]=e.seat;s.players[ni]=String(e.name).slice(0,7);for(let r=0;r<16;r++)for(let c=0;c<3;c++)s.grid[r][ni*3+c]=oldGrid[r][e.old*3+c]||'';});
+    const newTurn=currentUid ? entries.findIndex(e=>e.seat&&e.seat.uid===currentUid) : -1;
+    s.turn=newTurn>=0?newTurn:Math.min(leaving,Math.max(0,entries.length-1));
+    if(s.catchup){if(s.catchup.slot===leaving)s.catchup=null;else if(remap[s.catchup.slot]!==undefined)s.catchup.slot=remap[s.catchup.slot];else s.catchup=null;}
+    if(s.joinRequest){if(s.joinRequest.seat===leaving)s.joinRequest=null;else if(remap[s.joinRequest.seat]!==undefined)s.joinRequest.seat=remap[s.joinRequest.seat];}
+    s.rc=0;s.frz=Array(5).fill(false);s.rEnd=0;
+    return remap;
+  }
   function okDice(row,dice,rn){
     if(rn<=0)return Array();const m=rn===1?2:1,sum=dice.reduce((a,b)=>a+b,0),cnt=Array(7).fill(0);dice.forEach(d=>cnt[d]++);
     const vals=cnt.slice(1).filter(x=>x>0).sort((a,b)=>b-a),uniq=Array.from(new Set(dice)).sort((a,b)=>a-b).join(","),res=new Set([0]);
@@ -33,7 +50,7 @@
   function dieSVG(v,fr){const p={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]]}[v]||[[50,50]],c=fr?"#FFD54F":"#FFF";return `<svg viewBox="0 0 100 100" style="width:100%;height:100%;display:block;"><rect x="4" y="4" width="92" height="92" rx="18" fill="${fr?"#2b2205":"#111"}" stroke="${c}" stroke-width="${fr?7:5}"/>${p.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9.5" fill="${c}"/>`).join("")}</svg>`;}
   const okSVG=dis=>`<span style="font-family:'ImpactLocal',sans-serif;font-size:inherit;color:${dis?"#666":"#FFF"};letter-spacing:1px;">ok</span>`;
   async function leaveSeat(){
-    if(st&&slot>=0&&slot<=3){const s=await getR()||st;if(s.seats[slot]&&s.seats[slot].uid===UID){s.seats[slot]=null;s.players[slot]="ИГРОК-"+(slot+1);if(s.catchup&&s.catchup.slot===slot)s.catchup=null;}if(!s.seats.some(Boolean)){Object.assign(s,defSt());}else if(s.turn===slot){s.rc=0;s.frz=Array(5).fill(false);s.turn=nxtT(s,slot);}await putR(s);}
+    if(st&&slot>=0&&slot<=3){const s=await getR()||st;if(s.seats[slot]&&s.seats[slot].uid===UID){compactSeats(s,slot);if(!s.seats.some(Boolean))Object.assign(s,defSt());await putR(s);}}
     slot=-1;edCell=null;const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
     if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();if(typeof showSplash==="function")showSplash();
   }
@@ -53,7 +70,7 @@
     for(let i=0;i<4;i++){
       const seat=s.seats[i],mine=seat&&seat.uid===UID,occ=Boolean(seat&&!mine),aw=occ&&isAway(seat),b=document.createElement("button");
       b.disabled=occ;b.style.cssText=`width:100%;padding:11px;border-radius:10px;font-family:inherit;font-weight:900;font-size:14px;display:flex;justify-content:space-between;cursor:${occ?"not-allowed":"pointer"};opacity:${occ?"0.65":"1"};background:${mine?"#146c38":occ?"#2a1a1a":"#1e241b"};border:2px solid ${mine?"#FFD54F":occ?"#633":"#4CAF50"};color:${occ?"#999":"#FFF"};`;
-      b.innerHTML=`<span>${aw?"ОТОШЁЛ":s.players[i]}</span><span style="font-size:11px;">${mine?"ВЕРНУТЬСЯ":aw?"ОТОШЁЛ":occ?"ЗАНЯТО":progress>0?"ПРОСИТЬСЯ":"СЕСТЬ"}</span>`;
+      b.innerHTML=`<span>${aw?"ОТОШЁЛ":(seat?s.players[i]:"ИГРОК-"+(i+1))}</span><span style="font-size:11px;">${mine?"ВЕРНУТЬСЯ":aw?"ОТОШЁЛ":occ?"ЗАНЯТО":"СЕСТЬ ЗА СТОЛ"}</span>`;
       b.onclick=async ev=>{
         ev.stopPropagation();if(occ)return;
         const nm=(ni?.value||savedNick||"").trim().slice(0,7);if(!nm){alert("Введите имя (до 7 букв)");return;}
@@ -98,6 +115,17 @@
     voteUi.innerHTML="<div style='max-width:360px;width:100%;padding:20px;border:2px solid #FFD54F;border-radius:16px;background:#171717;color:white;text-align:center'><b style='color:#FFD54F'>ВПУСТИТЬ НОВОГО ИГРОКА?</b><p>"+String(jr.name||"Игрок").replace(/[<>]/g,"")+"</p>"+(v===true?"Вы проголосовали ДА":v===false?"Вы проголосовали НЕТ":"<button id='vote-yes'>ДА</button> <button id='vote-no'>НЕТ</button>")+"</div>";
     const y=voteUi.querySelector("#vote-yes"),n=voteUi.querySelector("#vote-no");if(y)y.onclick=()=>castVote(true);if(n)n.onclick=()=>castVote(false);
   }
+  function protectClearButton(){
+    if(typeof window.resetGame!=="function"||window.resetGame.__pkProtected)return;
+    const original=window.resetGame;
+    const guarded=function(){
+      if(slot!==0){alert("Очистить партию может только главный игрок (место №1).");return;}
+      getR().then(fresh=>{if(!fresh||!fresh.seats[0]||fresh.seats[0].uid!==UID){alert("Право очистки принадлежит только главному игроку.");return;}
+        original.apply(this,arguments);if(st){st.grid=grid.map(row=>row.slice());st.rc=0;st.frz=Array(5).fill(false);st.catchup=null;st.turn=0;putR(st);}
+      });
+    };
+    guarded.__pkProtected=true;window.resetGame=guarded;
+  }
   function enterG(){if(typeof closeSplash==="function"){try{closeSplash();}catch(e){}}const sp=document.getElementById("splash");if(sp)sp.style.display="none";const rt=document.getElementById("root");if(rt)rt.style.display="block";if(typeof splashVisible!=="undefined")splashVisible=false;try{if(typeof buildUI==="function"&&!document.querySelector(".p-name"))buildUI();}catch(e){}try{if(typeof fitStage==="function")fitStage();}catch(e){}lockNames();syncUI(st,true);}
   function mountExitLeave(){
     const ex=document.querySelector("#modal-exit .modal-box"),gr=ex?.querySelector("div[style*='grid-template-columns']");if(!ex||!gr||document.getElementById("btn-leave-table"))return;
@@ -106,7 +134,7 @@
     const r1=document.createElement("div");r1.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;";r1.append(btns[0],btns[1]);
     const mid=document.createElement("button");mid.id="btn-leave-table";mid.className="m-btn";mid.textContent="ПОКИНУТЬ СТОЛ";
     mid.style.cssText="width:100%;background:linear-gradient(180deg,#FFD54F 0%,#FF8F00 100%);color:#1a1000;border:2px solid #FFF8E1;font-weight:900;letter-spacing:1px;box-shadow:0 0 14px rgba(255,179,0,0.55);";
-    mid.onclick=async()=>{if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();const s=await getR()||st;if(s&&slot>=0&&slot<=3){s.seats[slot]=null;s.players[slot]="ИГРОК-"+(slot+1);if(s.catchup&&s.catchup.slot===slot)s.catchup=null;if(!s.seats.some(Boolean)){Object.assign(s,defSt());}else if(s.turn===slot){edCell=null;s.rc=0;s.frz=Array(5).fill(false);s.turn=nxtT(s,slot);}await putR(s);}slot=-1;if(typeof showSplash==="function")showSplash();};
+    mid.onclick=leaveSeat;
     const r2=document.createElement("div");r2.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;";r2.append(btns[2],btns[3]);
     gr.append(r1,mid,r2);
   }
@@ -144,6 +172,6 @@
   const sendAway=aw=>{if(!st||slot<0||slot>3||!st.seats[slot])return;st.seats[slot].away=aw;st.seats[slot].ping=Date.now();fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(st),keepalive:true}).catch(()=>{});};
   document.addEventListener("visibilitychange",()=>sendAway(document.visibilityState!=="visible"));
   window.addEventListener("pagehide",()=>sendAway(true));
-  setTimeout(()=>{mountSw();if(typeof selectCell==="function"){const _s=selectCell;selectCell=function(r,c){if(st&&(slot===99||Math.floor(c/3)!==slot||slot!==st.turn||(edCell&&(edCell.r!==r||edCell.c!==c))))return;return _s.apply(this,arguments);};}if(typeof inputChar==="function"){const _ic=inputChar;inputChar=function(){const r=selR,c=selC,res=_ic.apply(this,arguments);if(st&&slot>=0&&slot<=3&&r>=0&&c>=0&&Math.floor(c/3)===slot&&slot===st.turn){const v=(grid[r][c]||"").trim();if(v&&v!=="-"){if(st.dig&&!okDice(r,st.dice,st.rc).includes(+v)){grid[r][c]="";if(typeof refreshAll==="function")refreshAll();return res;}edCell={r,c};}pushNow();}return res;};}if(typeof backspace==="function"){const _bk=backspace;backspace=function(){const r=selR,c=selC,res=_bk.apply(this,arguments);if(st&&slot>=0&&slot<=3&&r>=0&&c>=0){if(!(grid[r][c]||"").trim()&&edCell&&edCell.r===r&&edCell.c===c)edCell=null;pushNow();}return res;};}if(typeof sanitizeCell==="function"){const _z=sanitizeCell;sanitizeCell=function(r,c){_z.apply(this,arguments);if(!st||slot<0||slot>3)return;const v=(grid[r][c]||"").trim();if(!v){if(edCell&&edCell.r===r&&edCell.c===c)edCell=null;}else{if(st.dig&&!okDice(r,st.dice,st.rc).includes(+v)){grid[r][c]="";return;}edCell={r,c};setTimeout(()=>{if(typeof portKbdVis!=="undefined")portKbdVis=false;const pk=document.getElementById("port-kbd-overlay");if(pk)pk.style.display="none";if(typeof selR!=="undefined"){selR=-1;selC=-1;}dock();},160);}pushNow();};}},450);
-  setInterval(async()=>{mountSw();if(lock||rolling||slot===-1)return;const s=await getR();if(!s)return;const pr=(st&&st.rEnd)||0;st=s;if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-(s.seats[slot].ping||0)>2500){s.seats[slot].away=false;s.seats[slot].ping=Date.now();putR(s);}if(s.rEnd>Date.now()&&s.rEnd!==pr&&slot!==s.turn){rolling=true;anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);});}else syncUI(s,false);},900);
+  setTimeout(()=>{protectClearButton();mountSw();if(typeof selectCell==="function"){const _s=selectCell;selectCell=function(r,c){if(st&&(slot===99||Math.floor(c/3)!==slot||slot!==st.turn||(edCell&&(edCell.r!==r||edCell.c!==c))))return;return _s.apply(this,arguments);};}if(typeof inputChar==="function"){const _ic=inputChar;inputChar=function(){const r=selR,c=selC,res=_ic.apply(this,arguments);if(st&&slot>=0&&slot<=3&&r>=0&&c>=0&&Math.floor(c/3)===slot&&slot===st.turn){const v=(grid[r][c]||"").trim();if(v&&v!=="-"){if(st.dig&&!okDice(r,st.dice,st.rc).includes(+v)){grid[r][c]="";if(typeof refreshAll==="function")refreshAll();return res;}edCell={r,c};}pushNow();}return res;};}if(typeof backspace==="function"){const _bk=backspace;backspace=function(){const r=selR,c=selC,res=_bk.apply(this,arguments);if(st&&slot>=0&&slot<=3&&r>=0&&c>=0){if(!(grid[r][c]||"").trim()&&edCell&&edCell.r===r&&edCell.c===c)edCell=null;pushNow();}return res;};}if(typeof sanitizeCell==="function"){const _z=sanitizeCell;sanitizeCell=function(r,c){_z.apply(this,arguments);if(!st||slot<0||slot>3)return;const v=(grid[r][c]||"").trim();if(!v){if(edCell&&edCell.r===r&&edCell.c===c)edCell=null;}else{if(st.dig&&!okDice(r,st.dice,st.rc).includes(+v)){grid[r][c]="";return;}edCell={r,c};setTimeout(()=>{if(typeof portKbdVis!=="undefined")portKbdVis=false;const pk=document.getElementById("port-kbd-overlay");if(pk)pk.style.display="none";if(typeof selR!=="undefined"){selR=-1;selC=-1;}dock();},160);}pushNow();};}},450);
+  setInterval(async()=>{mountSw();if(lock||rolling||slot===-1)return;const s=await getR();if(!s)return;const pr=(st&&st.rEnd)||0;st=s;if(slot>=0&&slot<=3){const actual=s.seats.findIndex(x=>x&&x.uid===UID);if(actual>=0&&actual!==slot)slot=actual;else if(actual<0){slot=-1;}}if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-(s.seats[slot].ping||0)>2500){s.seats[slot].away=false;s.seats[slot].ping=Date.now();putR(s);}if(s.rEnd>Date.now()&&s.rEnd!==pr&&slot!==s.turn){rolling=true;anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);});}else syncUI(s,false);},900);
 })();
