@@ -381,7 +381,6 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
 
 
 .p-name{pointer-events:none !important;cursor:default !important;}
-#turbo-ru-kbd{display:none !important;}
 </style>
 <!-- TURBO_HEAD -->
 <script>
@@ -1291,7 +1290,7 @@ exitLeaderView = function() {
     ruKbd.appendChild(d);
   });
   document.addEventListener("pointerdown", function(e) {
-    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp") : null;
+    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp, #onl-nick-inp") : null;
     if (inp && !inp.disabled) { e.preventDefault(); inp.readOnly = true; activeTextInp = inp; ruKbd.style.display = "flex"; }
     else if (ruKbd.style.display === "flex" && !e.target.closest("#turbo-ru-kbd")) { ruKbd.style.display = "none"; activeTextInp = null; }
   }, true);
@@ -1550,7 +1549,7 @@ exitLeaderView = function() {
     });
   }
   document.addEventListener("pointerdown", function(e) {
-    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp") : null;
+    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp, #onl-nick-inp") : null;
     const kbd = document.getElementById("turbo-ru-kbd");
     if (inp && !inp.disabled) {
       clearEditingNameHighlight();
@@ -1952,6 +1951,6 @@ html, body, #root, #stage { height: 100dvh !important; max-height: 100dvh !impor
   }
 })();
 </script>
-<script src="online_engine.js?v=131"></script>
+<script src="online_engine.js?v=133"></script>
 </body>
 </html>
