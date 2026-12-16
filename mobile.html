@@ -379,6 +379,9 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
 #port-top-left { border-right: 1px solid #FFFFFF !important; }
 #stage.view-only #port-kbd-overlay { display: none !important; }
 
+
+.p-name{pointer-events:none !important;cursor:default !important;}
+#turbo-ru-kbd{display:none !important;}
 </style>
 <!-- TURBO_HEAD -->
 <script>
@@ -1908,8 +1911,8 @@ html, body, #root, #stage { height: 100dvh !important; max-height: 100dvh !impor
   function tidySet() {
     const box = document.querySelector("#modal-settings .modal-box");
     if (box) box.querySelectorAll(".t-row").forEach(r => { if (/СВЕТЛАЯ|ТЁМНАЯ|ГОРИЗОНТ|ВЕРТИКАЛ|ПЕРЕХОД|ЗВУК/i.test(r.textContent)) r.style.display = "none"; });
-    const y = document.getElementById("lbl-sum-yes"); if (y) y.innerHTML = "С 1-Й РУКИ<br>СУММА : ДА";
-    const n = document.getElementById("lbl-sum-no"); if (n) n.innerHTML = "С 1-Й РУКИ<br>СУММА : НЕТ";
+    const y = document.getElementById("lbl-sum-yes"); if (y && !y.innerHTML.includes("<br>")) y.innerHTML = "С 1-Й РУКИ<br>СУММА : ДА";
+    const n = document.getElementById("lbl-sum-no"); if (n && !n.innerHTML.includes("<br>")) n.innerHTML = "С 1-Й РУКИ<br>СУММА : НЕТ";
   }
   if (typeof syncSettingsUI === "function") { const _o = syncSettingsUI; syncSettingsUI = function() { _o.apply(this, arguments); tidySet(); }; }
   tidySet(); setTimeout(tidySet, 150);
@@ -1949,6 +1952,6 @@ html, body, #root, #stage { height: 100dvh !important; max-height: 100dvh !impor
   }
 })();
 </script>
-<script src="online_engine.js?v=126"></script>
+<script src="online_engine.js?v=128"></script>
 </body>
 </html>
