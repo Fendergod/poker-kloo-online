@@ -1423,8 +1423,8 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
         row.style.setProperty("margin", "14px 0", "important");
       }
     });
-    const y = document.getElementById("lbl-sum-yes"); if (y) y.innerHTML = "С 1-Й РУКИ<br>СУММА : ДА";
-    const n = document.getElementById("lbl-sum-no"); if (n) n.innerHTML = "С 1-Й РУКИ<br>СУММА : НЕТ";
+    const y = document.getElementById("lbl-sum-yes"); if (y && !y.innerHTML.includes("<br>")) y.innerHTML = "С 1-Й РУКИ<br>СУММА : ДА";
+    const n = document.getElementById("lbl-sum-no"); if (n && !n.innerHTML.includes("<br>")) n.innerHTML = "С 1-Й РУКИ<br>СУММА : НЕТ";
   }
 
   window.addEventListener("resize", applyTabletAdapt);
@@ -1458,6 +1458,6 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
   });
 })();
 </script>
-<script src="online_engine.js?v=123"></script>
+<script src="online_engine.js?v=125"></script>
 </body>
 </html>
