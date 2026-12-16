@@ -1,12 +1,13 @@
 (function(){
   const DB="".concat("https://","poker-kloo-online-default-rtdb.europe-west1.","firebasedatabase",".app/room.json");
   let UID="",MY_NAME="";
-  try{UID=localStorage.getItem("pk_uid")||"";MY_NAME=(localStorage.getItem("pk_myname")||"").slice(0,10);}catch(e){}
+  try{UID=localStorage.getItem("pk_uid")||"";MY_NAME=(localStorage.getItem("pk_myname")||"").slice(0,7);}catch(e){}
   if(!UID){UID="u_"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pk_uid",UID);}catch(e){}}
-  let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false;
-  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:false,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],ts:Date.now()});
+  let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,savedNick=MY_NAME;
+  try{savedNick=(localStorage.getItem("pk_nick")||MY_NAME||"").slice(0,7);}catch(e){savedNick=(MY_NAME||"").slice(0,7);}
+  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:false,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],catchup:null,joinRequest:null,joinResult:null,ts:Date.now()});
   async function getR(){
-    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,10):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));return s;}catch(e){return null;}
+    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));return s;}catch(e){return null;}
   }
   async function putR(s){lock=true;s.ts=Date.now();st=s;hash=JSON.stringify({g:s.grid,p:s.players,s:s.seats,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig});try{await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});}finally{setTimeout(()=>{lock=false;},240);}}
   const isAway=seat=>Boolean(seat&&(seat.away||(seat.ping&&(Date.now()-seat.ping>6500))));
@@ -32,7 +33,7 @@
   function dieSVG(v,fr){const p={1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,24],[72,24],[28,50],[72,50],[28,76],[72,76]]}[v]||[[50,50]],c=fr?"#FFD54F":"#FFF";return `<svg viewBox="0 0 100 100" style="width:100%;height:100%;display:block;"><rect x="4" y="4" width="92" height="92" rx="18" fill="${fr?"#2b2205":"#111"}" stroke="${c}" stroke-width="${fr?7:5}"/>${p.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9.5" fill="${c}"/>`).join("")}</svg>`;}
   const okSVG=dis=>`<span style="font-family:'ImpactLocal',sans-serif;font-size:inherit;color:${dis?"#666":"#FFF"};letter-spacing:1px;">ok</span>`;
   async function leaveSeat(){
-    if(st&&slot>=0&&slot<=3){const s=await getR()||st;if(s.seats[slot]&&s.seats[slot].uid===UID)s.seats[slot]=null;if(!s.seats.some(Boolean)){Object.assign(s,defSt());}else if(s.turn===slot){s.rc=0;s.frz=Array(5).fill(false);s.turn=nxtT(s,slot);}await putR(s);}
+    if(st&&slot>=0&&slot<=3){const s=await getR()||st;if(s.seats[slot]&&s.seats[slot].uid===UID){s.seats[slot]=null;s.players[slot]="ИГРОК-"+(slot+1);if(s.catchup&&s.catchup.slot===slot)s.catchup=null;}if(!s.seats.some(Boolean)){Object.assign(s,defSt());}else if(s.turn===slot){s.rc=0;s.frz=Array(5).fill(false);s.turn=nxtT(s,slot);}await putR(s);}
     slot=-1;edCell=null;const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
     if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();if(typeof showSplash==="function")showSplash();
   }
@@ -45,16 +46,57 @@
   }
   async function openLobby(){
     let m=document.getElementById("modal-onl-lobby");
-    if(!m){m=document.createElement("div");m.id="modal-onl-lobby";m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:999999;display:flex;align-items:center;justify-content:center;padding:14px;";m.innerHTML=`<div style="background:#141414;border:2.5px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:360px;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;"><div style="color:#FFD54F;font-size:20px;font-weight:900;margin-bottom:10px;">ОНЛАЙН-СТОЛ</div><input id="onl-nick-inp" type="text" maxlength="10" placeholder="ВАШЕ ИМЯ (ДО 10 БУКВ)" style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px;border-radius:10px;border:2px solid #FFD54F;background:#000;color:#FFEA00;font-family:inherit;font-size:15px;font-weight:900;text-align:center;outline:none;"><div id="onl-seats" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><button id="onl-watch" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #888;background:#222;color:#EEE;font-weight:bold;cursor:pointer;">НАБЛЮДАТЬ</button><button id="onl-back" style="padding:10px 14px;border-radius:10px;border:1.5px solid #666;background:#1a1a1a;color:#AAA;font-weight:bold;cursor:pointer;">НАЗАД</button></div></div>`;document.body.appendChild(m);document.getElementById("onl-watch").onclick=ev=>{ev.stopPropagation();slot=99;m.style.display="none";enterG();};document.getElementById("onl-back").onclick=ev=>{ev.stopPropagation();m.style.display="none";};}
-    const ni=document.getElementById("onl-nick-inp");if(ni){ni.value=savedNick;ni.oninput=()=>{ni.value=ni.value.slice(0,10);savedNick=ni.value;try{localStorage.setItem("pk_nick",savedNick);}catch(e){}};}
+    if(!m){m=document.createElement("div");m.id="modal-onl-lobby";m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:999999;display:flex;align-items:center;justify-content:center;padding:14px;";m.innerHTML=`<div style="background:#141414;border:2.5px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:360px;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;"><div style="color:#FFD54F;font-size:20px;font-weight:900;margin-bottom:10px;">ОНЛАЙН-СТОЛ</div><input id="onl-nick-inp" type="text" maxlength="7" placeholder="ВАШЕ ИМЯ (ДО 7 БУКВ)" style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px;border-radius:10px;border:2px solid #FFD54F;background:#000;color:#FFEA00;font-family:inherit;font-size:15px;font-weight:900;text-align:center;outline:none;"><div id="onl-seats" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><button id="onl-watch" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #888;background:#222;color:#EEE;font-weight:bold;cursor:pointer;">НАБЛЮДАТЬ</button><button id="onl-back" style="padding:10px 14px;border-radius:10px;border:1.5px solid #666;background:#1a1a1a;color:#AAA;font-weight:bold;cursor:pointer;">НАЗАД</button></div></div>`;document.body.appendChild(m);document.getElementById("onl-watch").onclick=ev=>{ev.stopPropagation();slot=99;m.style.display="none";enterG();};document.getElementById("onl-back").onclick=ev=>{ev.stopPropagation();m.style.display="none";};}
+    const ni=document.getElementById("onl-nick-inp");if(ni){ni.value=savedNick.slice(0,7);ni.oninput=()=>{ni.value=ni.value.slice(0,7);savedNick=ni.value;try{localStorage.setItem("pk_nick",savedNick);}catch(e){}};}
     m.style.display="flex";const list=document.getElementById("onl-seats");list.innerHTML="Подключение...";const s=await getR();if(!s){list.innerHTML="Ошибка Firebase";return;}st=s;const hasSeats=s.seats.some(Boolean),inp=hasSeats&&[0,1,2,3].some(p=>cntF(s.grid,p)>=3);list.innerHTML="";
-    for(let i=0;i<4;i++){const seat=s.seats[i],mine=seat&&seat.uid===UID,occ=Boolean(seat&&!mine),lock=!seat&&inp,aw=occ&&isAway(seat),b=document.createElement("button");b.disabled=occ||lock;b.style.cssText=`width:100%;padding:11px;border-radius:10px;font-family:inherit;font-weight:900;font-size:14px;display:flex;justify-content:space-between;cursor:${occ||lock?"not-allowed":"pointer"};opacity:${occ||lock?"0.65":"1"};background:${mine?"#146c38":occ?"#2a1a1a":"#1e241b"};border:2px solid ${mine?"#FFD54F":occ?"#633":lock?"#444":"#4CAF50"};color:${lock||occ?"#999":"#FFF"};`;b.innerHTML=`<span>${aw?"ОТОШЁЛ":s.players[i]}</span><span style="font-size:11px;">${mine?"ВЕРНУТЬСЯ":aw?"ОТОШЁЛ":occ?"ЗАНЯТО":lock?"ИДЁТ ИГРА":"СЕСТЬ"}</span>`;b.onclick=async ev=>{ev.stopPropagation();if(occ||lock)return;const nm=(ni?.value||savedNick||"").trim().slice(0,10);if(nm){s.players[i]=nm;savedNick=nm;try{localStorage.setItem("pk_nick",nm);}catch(e){}}slot=i;s.seats[i]={uid:UID,name:s.players[i],away:false,ping:Date.now()};await putR(s);m.style.display="none";enterG();};list.appendChild(b);}
+    const progress=Math.max(0,...[0,1,2,3].map(p=>cntF(s.grid,p)));
+    for(let i=0;i<4;i++){
+      const seat=s.seats[i],mine=seat&&seat.uid===UID,occ=Boolean(seat&&!mine),aw=occ&&isAway(seat),b=document.createElement("button");
+      b.disabled=occ;b.style.cssText=`width:100%;padding:11px;border-radius:10px;font-family:inherit;font-weight:900;font-size:14px;display:flex;justify-content:space-between;cursor:${occ?"not-allowed":"pointer"};opacity:${occ?"0.65":"1"};background:${mine?"#146c38":occ?"#2a1a1a":"#1e241b"};border:2px solid ${mine?"#FFD54F":occ?"#633":"#4CAF50"};color:${occ?"#999":"#FFF"};`;
+      b.innerHTML=`<span>${aw?"ОТОШЁЛ":s.players[i]}</span><span style="font-size:11px;">${mine?"ВЕРНУТЬСЯ":aw?"ОТОШЁЛ":occ?"ЗАНЯТО":progress>0?"ПРОСИТЬСЯ":"СЕСТЬ"}</span>`;
+      b.onclick=async ev=>{
+        ev.stopPropagation();if(occ)return;
+        const nm=(ni?.value||savedNick||"").trim().slice(0,7);if(!nm){alert("Введите имя (до 7 букв)");return;}
+        savedNick=nm;try{localStorage.setItem("pk_nick",nm);localStorage.setItem("pk_myname",nm);}catch(e){}
+        const active=s.seats.filter(x=>x&&!isAway(x));
+        if(active.length&&progress>0){
+          if(s.joinRequest){alert("Уже рассматривается заявка другого игрока.");return;}
+          s.joinRequest={uid:UID,name:nm,seat:i,target:progress,votes:{},created:Date.now()};await putR(s);
+          list.innerHTML="Заявка отправлена. Ожидайте голосования игроков за столом…";
+          const poll=setInterval(async()=>{const fresh=await getR();if(!fresh)return;const seatNow=fresh.seats[i];if(seatNow&&seatNow.uid===UID){clearInterval(poll);slot=i;st=fresh;m.style.display="none";enterG();}else if(fresh.joinResult&&fresh.joinResult.uid===UID&&fresh.joinResult.at>(s.joinRequest?.created||0)){clearInterval(poll);alert("Вас не приняли. ДОЖДИТЕСЬ ОКОНЧАНИЯ ИГРЫ");openLobby();}},1000);
+          return;
+        }
+        slot=i;s.players[i]=nm;s.seats[i]={uid:UID,name:nm,away:false,ping:Date.now()};await putR(s);m.style.display="none";enterG();
+      };
+      list.appendChild(b);
+    }
   }
   window.openLobby=openLobby;
 
   function lockNames(){
     const rk=document.getElementById("turbo-ru-kbd");if(rk)rk.remove();
     document.querySelectorAll(".p-name").forEach(el=>{el.readOnly=true;el.disabled=true;el.tabIndex=-1;el.style.pointerEvents="none";el.style.cursor="default";});
+  }
+  let voteUi=null;
+  async function castVote(choice){
+    const s=await getR(); if(!s||!s.joinRequest||slot<0||slot>3||!s.seats[slot]||s.seats[slot].uid!==UID)return;
+    const jr=s.joinRequest; jr.votes=jr.votes||{}; jr.votes[UID]=choice;
+    const voters=s.seats.filter(Boolean);
+    if(voters.some(x=>jr.votes[x.uid]===false)){s.joinResult={uid:jr.uid,status:"no",at:Date.now()};s.joinRequest=null;await putR(s);return;}
+    if(voters.length&&voters.every(x=>jr.votes[x.uid]===true)){
+      const q=jr.seat,target=Math.max(jr.target||0,...[0,1,2,3].map(i=>cntF(s.grid,i)));
+      if(!s.seats[q]){s.players[q]=String(jr.name||("ИГРОК-"+(q+1))).slice(0,7);s.seats[q]={uid:jr.uid,name:s.players[q],away:false,ping:Date.now()};s.catchup={slot:q,target};s.turn=q;s.rc=0;s.frz=Array(5).fill(false);s.joinResult={uid:jr.uid,status:"yes",at:Date.now()};}
+      s.joinRequest=null;await putR(s);return;
+    }
+    await putR(s);
+  }
+  function renderVote(s){
+    const jr=s&&s.joinRequest, mine=jr&&slot>=0&&slot<4&&s.seats[slot]&&s.seats[slot].uid===UID;
+    if(!mine){if(voteUi){voteUi.remove();voteUi=null;}return;}
+    if(!voteUi){voteUi=document.createElement("div");voteUi.style.cssText="position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:16px;";document.body.appendChild(voteUi);}
+    const v=jr.votes&&jr.votes[UID];
+    voteUi.innerHTML="<div style='max-width:360px;width:100%;padding:20px;border:2px solid #FFD54F;border-radius:16px;background:#171717;color:white;text-align:center'><b style='color:#FFD54F'>ВПУСТИТЬ НОВОГО ИГРОКА?</b><p>"+String(jr.name||"Игрок").replace(/[<>]/g,"")+"</p>"+(v===true?"Вы проголосовали ДА":v===false?"Вы проголосовали НЕТ":"<button id='vote-yes'>ДА</button> <button id='vote-no'>НЕТ</button>")+"</div>";
+    const y=voteUi.querySelector("#vote-yes"),n=voteUi.querySelector("#vote-no");if(y)y.onclick=()=>castVote(true);if(n)n.onclick=()=>castVote(false);
   }
   function enterG(){if(typeof closeSplash==="function"){try{closeSplash();}catch(e){}}const sp=document.getElementById("splash");if(sp)sp.style.display="none";const rt=document.getElementById("root");if(rt)rt.style.display="block";if(typeof splashVisible!=="undefined")splashVisible=false;try{if(typeof buildUI==="function"&&!document.querySelector(".p-name"))buildUI();}catch(e){}try{if(typeof fitStage==="function")fitStage();}catch(e){}lockNames();syncUI(st,true);}
   function mountExitLeave(){
@@ -64,7 +106,7 @@
     const r1=document.createElement("div");r1.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;";r1.append(btns[0],btns[1]);
     const mid=document.createElement("button");mid.id="btn-leave-table";mid.className="m-btn";mid.textContent="ПОКИНУТЬ СТОЛ";
     mid.style.cssText="width:100%;background:linear-gradient(180deg,#FFD54F 0%,#FF8F00 100%);color:#1a1000;border:2px solid #FFF8E1;font-weight:900;letter-spacing:1px;box-shadow:0 0 14px rgba(255,179,0,0.55);";
-    mid.onclick=async()=>{if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();const s=await getR()||st;if(s&&slot>=0&&slot<=3){s.seats[slot]=null;if(!s.seats.some(Boolean)){Object.assign(s,defSt());}else if(s.turn===slot){edCell=null;s.rc=0;s.frz=Array(5).fill(false);s.turn=nxtT(s,slot);}await putR(s);}slot=-1;if(typeof showSplash==="function")showSplash();};
+    mid.onclick=async()=>{if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();const s=await getR()||st;if(s&&slot>=0&&slot<=3){s.seats[slot]=null;s.players[slot]="ИГРОК-"+(slot+1);if(s.catchup&&s.catchup.slot===slot)s.catchup=null;if(!s.seats.some(Boolean)){Object.assign(s,defSt());}else if(s.turn===slot){edCell=null;s.rc=0;s.frz=Array(5).fill(false);s.turn=nxtT(s,slot);}await putR(s);}slot=-1;if(typeof showSplash==="function")showSplash();};
     const r2=document.createElement("div");r2.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;";r2.append(btns[2],btns[3]);
     gr.append(r1,mid,r2);
   }
@@ -89,12 +131,12 @@
 
   async function roll4s(){if(!st||slot!==st.turn||rolling||st.rc>=3)return;rolling=true;const nr=st.rc+1,sp=[0,1,2,3,4].map(()=>0.55+Math.random()*1.15),fin=st.dice.map((c,i)=>(st.frz[i]&&nr>1)?c:((crypto.getRandomValues(new Uint32Array(1))[0]%6)+1));st.rEnd=Date.now()+4000;st.spd=sp;st.rc=nr;await putR(st);anim(fin,sp,async()=>{st.dice=fin;st.rEnd=0;rolling=false;await putR(st);dock();});}
   function anim(fin,sp,cb){timers.forEach(clearInterval);timers=Array();const t0=Date.now();for(let i=0;i<5;i++){if(st.frz[i]&&st.rc>1)continue;const stop=t0+Math.round(4000*(0.68+0.32*(sp[i]/1.7)));timers.push(setInterval(()=>{st.dice[i]=Date.now()>=stop?fin[i]:(Math.floor(Math.random()*6)+1);const el=document.querySelector(`.onl-die[data-i="${i}"]`);if(el)el.innerHTML=dieSVG(st.dice[i],false);},Math.max(55,Math.round(95/sp[i]))));}setTimeout(()=>{timers.forEach(clearInterval);timers=Array();if(cb)cb();},4050);}
-  async function passT(){if(!st||slot!==st.turn||rolling)return;if(st.dig&&!edCell)return alert("Сначала запишите очки в свою колонку!");edCell=null;st.rc=0;st.frz=Array(5).fill(false);st.turn=nxtT(st,st.turn);if(typeof portKbdVis!=="undefined")portKbdVis=false;const pk=document.getElementById("port-kbd-overlay");if(pk)pk.style.display="none";if(typeof selR!=="undefined"){selR=-1;selC=-1;}await putR(st);syncUI(st,true);}
+  async function passT(){if(!st||slot!==st.turn||rolling)return;if(st.dig&&!edCell)return alert("Сначала запишите очки в свою колонку!");edCell=null;st.rc=0;st.frz=Array(5).fill(false);if(st.catchup&&st.catchup.slot===slot){if(cntF(st.grid,slot)>=st.catchup.target){st.catchup=null;st.turn=nxtT(st,slot);}else{st.turn=slot;}}else{st.turn=nxtT(st,st.turn);}if(typeof portKbdVis!=="undefined")portKbdVis=false;const pk=document.getElementById("port-kbd-overlay");if(pk)pk.style.display="none";if(typeof selR!=="undefined"){selR=-1;selC=-1;}await putR(st);syncUI(st,true);}
   function syncUI(s,f){
-    if(!s)return;const aw=s.seats.map(x=>isAway(x)),h=JSON.stringify({g:s.grid,p:s.players,aw,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig});if(!f&&h===hash)return;hash=h;
+    if(!s)return;const aw=s.seats.map(x=>isAway(x)),h=JSON.stringify({g:s.grid,p:s.players,aw,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig,jr:s.joinRequest,cu:s.catchup});if(!f&&h===hash)return;hash=h;
     for(let r=0;r<16;r++)for(let c=0;c<12;c++)grid[r][c]=s.grid[r][c]||"";
     for(let i=0;i<4;i++){players[i]=s.players[i]||("ИГРОК-"+(i+1));const disp=aw[i]?"ОТОШЁЛ":players[i],inp=document.getElementById("pname-"+i);if(inp&&inp.value!==disp){inp.value=disp;if(typeof adjustPlayerFont==="function")adjustPlayerFont(inp);}}
-    if(typeof refreshAll==="function")refreshAll();lockNames();
+    if(typeof refreshAll==="function")refreshAll();lockNames();renderVote(s);
     document.querySelectorAll(".p-name").forEach((el,i)=>{const idx=i%4;if(aw[idx]){el.style.setProperty("background","#4e342e","important");el.style.setProperty("color","#FFB74D","important");}else if(idx===s.turn){el.style.setProperty("background","#146c38","important");el.style.setProperty("color","#FFF","important");}else if(!el.classList.contains("leader")){el.style.removeProperty("background");el.style.removeProperty("color");}});
     const sw=document.getElementById("sw-onl-dice"),lr=document.getElementById("lbl-dice-real"),ld=document.getElementById("lbl-dice-dig");if(sw)sw.classList.toggle("on",Boolean(s.dig));if(lr)lr.classList.toggle("act",!s.dig);if(ld)ld.classList.toggle("act",Boolean(s.dig));dock();
   }
