@@ -1087,8 +1087,10 @@ checkLeaderboard = function(pIdx, score) {
   }
 };
 
-const _origResetAll = resetAll;
-resetAll = function() { gameAwarded = false; lastAwardedGrid = ""; _origResetAll(); };
+// Исправлено: в tablet.html нет resetAll; существующая функция называется resetGame.
+// Старая строка вызывала ReferenceError и обрывала выполнение оставшегося скрипта.
+const _origResetGame = resetGame;
+resetGame = function() { gameAwarded = false; lastAwardedGrid = ""; _origResetGame(); };
 
 const _origShowSplash = showSplash;
 showSplash = function() {
