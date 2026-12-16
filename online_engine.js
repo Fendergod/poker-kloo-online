@@ -102,7 +102,25 @@
     if(document.getElementById("onl-roll"))document.getElementById("onl-roll").onclick=roll4s;if(document.getElementById("onl-done"))document.getElementById("onl-done").onclick=passT;
   }
   async function roll4s(){if(!st||slot!==st.turn||rolling||st.rc>=3)return;rolling=true;const nr=st.rc+1,sp=[0,1,2,3,4].map(()=>0.55+Math.random()*1.15),fin=st.dice.map((c,i)=>(st.frz[i]&&nr>1)?c:((crypto.getRandomValues(new Uint32Array(1))[0]%6)+1));st.rEnd=Date.now()+4000;st.spd=sp;st.rc=nr;await putR(st);anim(fin,sp,async()=>{st.dice=fin;st.rEnd=0;rolling=false;await putR(st);dock();});}
-  function anim(fin,sp,cb){timers.forEach(clearInterval);timers=Array();const t0=Date.now();for(let i=0;i<5;i++){if(st.frz[i]&&st.rc>1)continue;const stop=t0+Math.round(4000*(0.68+0.32*(sp[i]/1.7)));timers.push(setInterval(()=>{st.dice[i]=Date.now()>=stop?fin[i]:(Math.floor(Math.random()*6)+1);const el=document.querySelector(`.onl-die[data-i="${i}"]`);if(el)el.innerHTML=dieSVG(st.dice[i],false);},Math.max(55,Math.round(95/sp[i]))));}setTimeout(()=>{timers.forEach(clearInterval);timers=Array();if(cb)cb();},4050);}
+  function anim(fin,sp,cb){timers.forEach(clearInterval);timers=Array();const t0=Date.now();for(let i=0;i<5;i++){if(st.frz[i]&&st.rc>1)continue;const stop=t0+Math.round(4000*(0.68+0.32*(sp[i]/1.7)));timers.push(setInterval(()=>{st.dice[i]=Date.now()>=stop?fin[i]:(Math.floor(Math.random()*6)+1);const el=document.querySelector(`.onl-die[data-i="${i}"]`);if(el)el.innerHTML=dieSVG(st.dice[i],false);},Math.max(55,Math.round(95/sp[i]))));}
+  function bindSplash(){
+    const sp=document.getElementById("splash");
+    if(!sp||sp.dataset.onlBound)return;
+    sp.dataset.onlBound="1";
+    sp.style.cursor="pointer";
+    ["pointerup","click"].forEach(ev=>{
+      sp.addEventListener(ev,e=>{
+        const m=document.getElementById("modal-onl-lobby");
+        if(m&&m.style.display!=="none")return;
+        if(e.target.closest("#sp-yt,#sp-mute,#sp-gear,#sp-snd,#sp-set,#sp-fs,#sp-fs-btn,#modal-settings,#modal-leaders,#modal-rules"))return;
+        e.stopImmediatePropagation();e.preventDefault();
+        openLobby();
+      },true);
+    });
+  }
+  setInterval(bindSplash,300);
+
+  setTimeout(()=>{timers.forEach(clearInterval);timers=Array();if(cb)cb();},4050);}
   async function passT(){if(!st||slot!==st.turn||rolling)return;if(st.dig&&!edCell)return alert("Сначала запишите очки в свою колонку!");edCell=null;st.rc=0;st.frz=Array(5).fill(false);st.turn=nxtT(st,st.turn);if(typeof selR!=="undefined"){selR=-1;selC=-1;}await putR(st);syncUI(st,true);}
   function syncUI(s,f){if(!s)return;const h=JSON.stringify({g:s.grid,p:s.players,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig});if(!f&&h===hash)return;hash=h;for(let r=0;r<16;r++)for(let c=0;c<12;c++)grid[r][c]=s.grid[r][c]||"";for(let i=0;i<4;i++)players[i]=s.players[i]||("ИГРОК-"+(i+1));if(typeof refreshAll==="function")refreshAll();document.querySelectorAll(".p-name").forEach((el,i)=>{if((i%4)===s.turn){el.style.setProperty("background","#146c38","important");el.style.setProperty("color","#FFF","important");}else if(!el.classList.contains("leader")){el.style.removeProperty("background");el.style.removeProperty("color");}});const sw=document.getElementById("sw-onl-dice"),lr=document.getElementById("lbl-dice-real"),ld=document.getElementById("lbl-dice-dig");if(sw)sw.classList.toggle("on",Boolean(s.dig));if(lr)lr.classList.toggle("act",!s.dig);if(ld)ld.classList.toggle("act",Boolean(s.dig));dock();}
   setTimeout(()=>{mountSw();if(typeof selectCell==="function"){const _s=selectCell;selectCell=function(r,c){if(st&&(slot===99||Math.floor(c/3)!==slot||slot!==st.turn||(edCell&&(edCell.r!==r||edCell.c!==c))))return;return _s.apply(this,arguments);};}if(typeof sanitizeCell==="function"){const _z=sanitizeCell;sanitizeCell=function(r,c){_z.apply(this,arguments);if(!st||slot<0||slot>3)return;const v=(grid[r][c]||"").trim();if(!v){if(edCell&&edCell.r===r&&edCell.c===c)edCell=null;}else{if(st.dig&&!okDice(r,st.dice,st.rc).includes(+v)){grid[r][c]="";return;}edCell={r,c};setTimeout(()=>{if(typeof portKbdVis!=="undefined")portKbdVis=false;const pk=document.getElementById("port-kbd-overlay");if(pk)pk.style.display="none";if(typeof selR!=="undefined"){selR=-1;selC=-1;}dock();},160);}st.grid=grid.map(w=>w.slice());st.players=players.slice();putR(st);};}},450);
