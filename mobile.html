@@ -412,6 +412,11 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   window.addEventListener("pagehide", window.__killIntroNow);
 })();
 </script>
+
+<style id="kloo-v135-lobby-keyboard-layer">
+/* Встроенная клавиатура должна быть поверх онлайн-лобби (z-index 999999). */
+#turbo-ru-kbd { z-index: 1000002 !important; position: fixed !important; pointer-events: auto !important; }
+</style>
 </head>
 <body>
 <div id="root">
@@ -1951,6 +1956,6 @@ html, body, #root, #stage { height: 100dvh !important; max-height: 100dvh !impor
   }
 })();
 </script>
-<script src="online_engine.js?v=133"></script>
+<script src="online_engine.js?v=135"></script>
 </body>
 </html>
