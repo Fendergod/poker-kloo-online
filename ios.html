@@ -506,6 +506,7 @@ html, body {
       
       
       
+      <button id="btn-leave-seat" class="m-btn" style="grid-column:1/-1;background:linear-gradient(180deg,#FFD54F 0%,#FF8F00 100%);color:#1a1000;border:2px solid #FFF8E1;font-weight:900;letter-spacing:1px;" onclick="if(window.leaveSeat)window.leaveSeat();">ПОКИНУТЬ СТОЛ</button>
       <button class="m-btn" style="background:#D50000" onclick="exitChoice('menu')">ВЫЙТИ</button>
       <button class="m-btn" style="background:#008040" onclick="exitChoice('stay')">ОСТАТЬСЯ</button>
     </div>
@@ -1338,7 +1339,7 @@ exitLeaderView = function() {
       b.className = "tr-key" + (ch === "ГОТОВО" ? " act-ok" : (ch === "⌫" ? " act-del" : ""));
       b.textContent = ch; if (ch === "ПРОБЕЛ") b.style.flex = "2.2";
       b.addEventListener("pointerdown", function(ev) {
-        ev.preventDefault(); ev.stopPropagation(); if (!activeTextInp && window._lobbyEdInp) activeTextInp = window._lobbyEdInp; if (!activeTextInp) return;
+        ev.preventDefault(); ev.stopPropagation(); if (!activeTextInp && window._lobbyEdInp) activeTextInp = window._lobbyEdInp; if (!activeTextInp && window._lobbyEdInp) activeTextInp = window._lobbyEdInp; if (!activeTextInp) return;
         const maxL = activeTextInp.maxLength > 0 ? activeTextInp.maxLength : 18;
         if (ch === "ГОТОВО") { const wasL = activeTextInp && activeTextInp.id === "seat-ed-inp"; ruKbd.style.setProperty("display", "none", "important"); activeTextInp = null; if (wasL) document.getElementById("seat-ed-ok")?.click(); return; }
         if (ch === "⌫") activeTextInp.value = activeTextInp.value.slice(0, -1);
