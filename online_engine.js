@@ -23,7 +23,8 @@ for(let k=3;k>=0;k--){
     kicked=true;
   }
 }
-if(kicked&&!lock)putR(s).catch(()=>{});
+for(let j=0;j<4;j++){if(!s.seats[j])s.players[j]="ИГРОК-"+(j+1);}
+if(kicked&&!lock)await putR(s).catch(()=>{});
 return s;}catch(e){return null;}
   }
   async function putR(s){lock=true;s.ts=Date.now();st=s;hash=JSON.stringify({g:s.grid,p:s.players,s:s.seats,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig});try{await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});}finally{setTimeout(()=>{lock=false;},240);}}
@@ -70,7 +71,7 @@ function dieSVG(v,frz,foreign){
       const s=await getR()||st,leaving=slot,oldTurn=s.turn;
       if(s.seats[leaving]&&s.seats[leaving].uid===UID){
         s.seats.splice(leaving,1);s.seats.push(null);
-        s.players.splice(leaving,1);s.players.push("ИГРОК-"+(s.players.length+1));if(Array.isArray(s.turnBaseGrid)){for(let r=0;r<16;r++){const bc=s.turnBaseGrid[r].slice();for(let c=leaving*3;c<9;c++)s.turnBaseGrid[r][c]=bc[c+3]||"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}}s.edCell=null;
+        s.players.splice(leaving,1);s.players.push("ИГРОК-4");for(let j=0;j<4;j++){if(!s.seats[j])s.players[j]="ИГРОК-"+(j+1);}if(Array.isArray(s.turnBaseGrid)){for(let r=0;r<16;r++){const bc=s.turnBaseGrid[r].slice();for(let c=leaving*3;c<9;c++)s.turnBaseGrid[r][c]=bc[c+3]||"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}}s.edCell=null;
         for(let r=0;r<16;r++){
           const cols=s.grid[r].slice();
           for(let c=leaving*3;c<9;c++)s.grid[r][c]=cols[c+3]||"";
@@ -82,7 +83,7 @@ function dieSVG(v,frz,foreign){
         await putR(s);
       }
     }
-    slot=-1;edCell=null;savedNick="";MY_NAME="";try{localStorage.removeItem("pk_nick");localStorage.removeItem("pk_myname");}catch(e){}const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
+    UID="u_"+Math.random().toString(36).slice(2)+Date.now().toString(36);try{localStorage.setItem("pk_uid",UID);}catch(e){}slot=-1;edCell=null;savedNick="";MY_NAME="";try{localStorage.removeItem("pk_nick");localStorage.removeItem("pk_myname");}catch(e){}const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
     if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();if(typeof showSplash==="function")showSplash();
   }
   async function claimSeat(index,name){
