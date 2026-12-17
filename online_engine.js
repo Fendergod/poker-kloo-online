@@ -6,7 +6,23 @@
   let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,fieldVisible=true,pendingWrite=Promise.resolve();
   const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:false,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
   async function getR(){
-    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));s.diceOwner=Number.isInteger(d.diceOwner)?d.diceOwner:null;return s;}catch(e){return null;}
+    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));s.diceOwner=Number.isInteger(d.diceOwner)?d.diceOwner:null;
+let kicked=false;
+for(let k=3;k>=0;k--){
+  if(s.seats[k]&&s.seats[k].ping&&(Date.now()-s.seats[k].ping>300000)){
+    const oldT=s.turn;
+    s.seats.splice(k,1);s.seats.push(null);
+    s.players.splice(k,1);s.players.push("ИГРОК-"+(s.players.length+1));
+    for(let r=0;r<16;r++){const cols=s.grid[r].slice();for(let c=k*3;c<9;c++)s.grid[r][c]=cols[c+3]||"";for(let c=9;c<12;c++)s.grid[r][c]="";}
+    if(Array.isArray(s.turnBaseGrid)){for(let r=0;r<16;r++){const bc=s.turnBaseGrid[r].slice();for(let c=k*3;c<9;c++)s.turnBaseGrid[r][c]=bc[c+3]||"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}}
+    if(!s.seats.some(Boolean)){Object.assign(s,defSt());}
+    else if(oldT===k){s.turn=nxtT(s,(k+3)%4);s.rc=0;s.frz=Array(5).fill(false);s.rEnd=0;s.edCell=null;}
+    else if(oldT>k){s.turn=oldT-1;}
+    kicked=true;
+  }
+}
+if(kicked&&!lock)putR(s).catch(()=>{});
+return s;}catch(e){return null;}
   }
   async function putR(s){lock=true;s.ts=Date.now();st=s;hash=JSON.stringify({g:s.grid,p:s.players,s:s.seats,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig});try{await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});}finally{setTimeout(()=>{lock=false;},240);}}
   const isAway=(seat,idx)=>Boolean(seat&&!(st&&typeof idx==="number"&&st.turn===idx&&st.rc>0)&&(seat.away||(seat.ping&&(Date.now()-seat.ping>22000))));
@@ -143,7 +159,7 @@ if(typeof window.svgIcon==="function"&&!window.svgIcon._onlPatched){
   window.svgIcon=function(k){
     if(k==="sound"){
       const myT=st&&slot===st.turn,canOk=myT&&!rolling&&(!st.dig||st.rc>0);
-      if(st&&st.dig)return `<img src="icons/port_kbd.png" style="max-width:86%;max-height:86%;object-fit:contain;pointer-events:none;">`;
+      const isP=document.getElementById("stage")?.classList.contains("port");if(st&&st.dig&&!isP)return `<img src="icons/port_kbd.png" style="max-width:86%;max-height:86%;object-fit:contain;pointer-events:none;">`;
       return okSVG(!canOk);
     }
     return _si.apply(this,arguments);
@@ -155,7 +171,8 @@ function dock(){
     const isP=document.getElementById("stage")?.classList.contains("port"),lp=document.getElementById("land-pad"),pk=document.getElementById("port-kbd-overlay");
     const myT=slot===st.turn,foreign=(!myT)||(st.dig&&st.rc===0&&!rolling),canOk=myT&&!rolling&&(!st.dig||st.rc>0);
     document.querySelectorAll('.vkey[data-kind="sound"]').forEach(b=>{
-      if(st.dig){b.dataset.kbdControl="1";b.innerHTML=`<img src="icons/port_kbd.png" style="max-width:86%;max-height:86%;object-fit:contain;pointer-events:none;">`;b.onclick=null;}
+      const inLand=Boolean(b.closest("#land-pad"));
+      if(st.dig&&inLand){b.dataset.kbdControl="1";b.innerHTML=`<img src="icons/port_kbd.png" style="max-width:86%;max-height:86%;object-fit:contain;pointer-events:none;">`;b.onclick=null;}
       else{delete b.dataset.kbdControl;b.innerHTML=okSVG(!canOk);b.onclick=e=>{e.stopImmediatePropagation();passT();};}
     });
     document.querySelectorAll('img[src*="btn_dice3"]').forEach(img=>{
@@ -293,7 +310,7 @@ function dock(){
   }
   function installLocalButton(){
     let tapTimer=null,lastFire=0;
-    const stripBtn=()=>{const b=document.getElementById("port-kbd-btn");if(b){b.removeAttribute("onclick");b.removeAttribute("ondblclick");b.classList.remove("locked");}};
+    const stripBtn=()=>{if(typeof portKbdLock!=="undefined")portKbdLock=false;const b=document.getElementById("port-kbd-btn");if(b){b.removeAttribute("onclick");b.removeAttribute("ondblclick");b.classList.remove("locked");}};
     stripBtn();setInterval(stripBtn,500);
     const hitKbd=ev=>{
       const t=ev.target;
@@ -325,5 +342,43 @@ function dock(){
     },true);
   }
   installLocalButton();
-  setInterval(async()=>{mountSw();if(lock||rolling||slot===-1)return;const s=await getR();if(!s)return;const pr=(st&&st.rEnd)||0;st=s;if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-(s.seats[slot].ping||0)>2500){s.seats[slot].away=false;s.seats[slot].ping=Date.now();putR(s);}if(s.rEnd>Date.now()&&s.rEnd!==pr&&slot!==s.turn){rolling=true;anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);});}else syncUI(s,false);},900);
+  let lostSince=Number(localStorage.getItem("pk_lost_ts")||0)||0;
+  function updLostBanner(ms){
+    let b=document.getElementById("onl-lost-banner");
+    if(ms<=0){if(b)b.remove();return;}
+    if(!b){b=document.createElement("div");b.id="onl-lost-banner";b.style.cssText="position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:999999;background:rgba(160,15,15,0.95);color:#FFF;border:2px solid #FFD54F;border-radius:10px;padding:7px 14px;font-family:'BookmanLocal',serif;font-weight:900;font-size:14px;letter-spacing:0.5px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,0.6);white-space:nowrap;";document.body.appendChild(b);}
+    const left=Math.max(0,300000-ms),mm=String(Math.floor(left/60000)).padStart(2,"0"),ss=String(Math.floor((left%60000)/1000)).padStart(2,"0");
+    b.textContent=`СВЯЗЬ ПОТЕРЯНА ${mm}:${ss}`;
+  }
+  function forceLocalKick(){
+    lostSince=0;try{localStorage.removeItem("pk_lost_ts");localStorage.removeItem("pk_nick");localStorage.removeItem("pk_myname");}catch(e){}
+    updLostBanner(0);slot=-1;edCell=null;savedNick="";MY_NAME="";
+    for(let r=0;r<16;r++)for(let c=0;c<12;c++)if(typeof grid!=="undefined")grid[r][c]="";
+    if(typeof refreshAll==="function")refreshAll();
+    const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
+    if(typeof stopMusic==="function")stopMusic();if(typeof showSplash==="function")showSplash();
+    setTimeout(()=>alert("Вы были отключены от стола за 5 минут отсутствия!"),200);
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(slot>=0&&slot<=3){
+      if(document.visibilityState!=="visible"){if(!lostSince){lostSince=Date.now();try{localStorage.setItem("pk_lost_ts",String(lostSince));}catch(e){}}}
+      else if(lostSince&&(Date.now()-lostSince>=300000)){forceLocalKick();}
+    }
+  });
+  setInterval(async()=>{
+    mountSw();
+    if(slot>=0&&slot<=3&&lostSince){
+      const el=Date.now()-lostSince;
+      if(el>=300000){forceLocalKick();return;}
+      if(el>=22000)updLostBanner(el);
+    }
+    if(lock||rolling||slot===-1)return;
+    const s=await getR();
+    if(!s){if(slot>=0&&slot<=3&&!lostSince){lostSince=Date.now();try{localStorage.setItem("pk_lost_ts",String(lostSince));}catch(e){}}return;}
+    if(slot>=0&&slot<=3&&!s.seats.some(x=>x&&x.uid===UID)){forceLocalKick();return;}
+    if(document.visibilityState==="visible"&&lostSince){lostSince=0;try{localStorage.removeItem("pk_lost_ts");}catch(e){}updLostBanner(0);}
+    const pr=(st&&st.rEnd)||0;st=s;
+    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-(s.seats[slot].ping||0)>2500){s.seats[slot].away=false;s.seats[slot].ping=Date.now();putR(s);}
+    if(s.rEnd>Date.now()&&s.rEnd!==pr&&slot!==s.turn){rolling=true;anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);});}else syncUI(s,false);
+  },900);
 })();
