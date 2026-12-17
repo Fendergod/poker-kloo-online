@@ -3,7 +3,7 @@
   let UID="",MY_NAME="";
   try{UID=localStorage.getItem("pk_uid")||"";MY_NAME=(localStorage.getItem("pk_myname")||"").slice(0,7);}catch(e){}
   if(!UID){UID="u_"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pk_uid",UID);}catch(e){}}
-  let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,savedNick=MY_NAME,selectedSeat=-1,localFieldHidden=false,lastLocalTurn=null,portTapTimer=null;
+  let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,savedNick=MY_NAME,selectedSeat=-1,localFieldHidden=false,lastLocalTurn=null,portTapTimer=null,cellTapTimer=null;
   try{savedNick=(localStorage.getItem("pk_nick")||MY_NAME||"").slice(0,7);}catch(e){savedNick=(MY_NAME||"").slice(0,7);}
   const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:false,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],catchup:null,joinRequest:null,joinResult:null,ts:Date.now()});
   async function getR(){
@@ -181,16 +181,16 @@
   function showFieldAfterJoin(){
     localFieldHidden=false;portKbdVis=false;
     const root=document.getElementById('root'),stage=document.getElementById('stage');
-    if(root){root.style.display='block';root.style.visibility='visible';}
+    if(root){root.style.display='flex';root.style.visibility='visible';}
     if(stage){stage.style.display='flex';stage.style.visibility='visible';stage.style.opacity='1';}
     const pk=document.getElementById('port-kbd-overlay');if(pk)pk.style.display='none';
     applyLocalFieldVisibility();
   }
-  function enterG(){const rk=document.getElementById("turbo-ru-kbd");if(rk)rk.style.display="none";if(typeof closeSplash==="function"){try{closeSplash();}catch(e){}}const sp=document.getElementById("splash");if(sp)sp.style.display="none";const rt=document.getElementById("root");if(rt)rt.style.display="block";if(typeof splashVisible!=="undefined")splashVisible=false;try{const stage=document.getElementById('stage');if(typeof buildUI==="function"&&(!stage||!stage.querySelector('.cell')))buildUI();}catch(e){}try{if(typeof fitStage==="function")fitStage();}catch(e){}showFieldAfterJoin();lockNames();syncUI(st,true);showFieldAfterJoin();updateClearButtonState();}
+  function enterG(){const rk=document.getElementById("turbo-ru-kbd");if(rk)rk.style.display="none";if(typeof closeSplash==="function"){try{closeSplash();}catch(e){}}const sp=document.getElementById("splash");if(sp)sp.style.display="none";const rt=document.getElementById("root");if(rt)rt.style.display="flex";if(typeof splashVisible!=="undefined")splashVisible=false;try{const stage=document.getElementById('stage');if(typeof buildUI==="function"&&(!stage||!stage.querySelector('.cell')))buildUI();}catch(e){}try{if(typeof fitStage==="function")fitStage();}catch(e){}showFieldAfterJoin();lockNames();syncUI(st,true);showFieldAfterJoin();updateClearButtonState();}
   function mountExitLeave(){
     const ex=document.querySelector("#modal-exit .modal-box"),gr=ex?.querySelector("div[style*='grid-template-columns']");if(!ex||!gr||document.getElementById("btn-leave-table"))return;
     const btns=Array.from(gr.querySelectorAll("button"));if(btns.length<4)return;
-    gr.innerHTML="";gr.style.display="flex";gr.style.flexDirection="column";gr.style.gap="10px";
+    gr.classList.add("exit-actions-layout");gr.innerHTML="";gr.style.display="flex";gr.style.flexDirection="column";gr.style.gap="10px";
     const r1=document.createElement("div");r1.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;";r1.append(btns[0],btns[1]);
     const mid=document.createElement("button");mid.id="btn-leave-table";mid.className="m-btn";mid.textContent="ПОКИНУТЬ СТОЛ";
     mid.style.cssText="width:100%;background:linear-gradient(180deg,#FFD54F 0%,#FF8F00 100%);color:#1a1000;border:2px solid #FFF8E1;font-weight:900;letter-spacing:1px;box-shadow:0 0 14px rgba(255,179,0,0.55);";
@@ -208,14 +208,33 @@
   function applyLocalFieldVisibility(){
     const pg=document.getElementById("port-grid");
     if(pg){Array.from(pg.children).forEach(el=>{if(el.id==="port-top-left"||el.id==="port-top-right")return;el.style.visibility=localFieldHidden?"hidden":"visible";});}
+    const dice=document.getElementById("onl-dice-dock");if(dice)dice.style.visibility=localFieldHidden?"hidden":"visible";
   }
   function bindLocalFieldControls(){
     const btn=document.getElementById("port-kbd-btn");if(!btn||btn.dataset.pkBound==="1")return;
-    btn.dataset.pkBound="1";btn.onclick=null;btn.ondblclick=null;
+    btn.dataset.pkBound="1";
+    // Remove legacy inline handlers, including the obsolete keyboard-lock/double-tap outline.
+    btn.removeAttribute("onclick");btn.removeAttribute("ondblclick");btn.onclick=null;btn.ondblclick=null;
+    btn.classList.remove("locked");
     btn.addEventListener("click",ev=>{
-      ev.preventDefault();ev.stopPropagation();
-      if(portTapTimer){clearTimeout(portTapTimer);portTapTimer=null;localFieldHidden=!localFieldHidden;portKbdVis=false;const k=document.getElementById("port-kbd-overlay");if(k)k.style.display="none";applyLocalFieldVisibility();return;}
-      portTapTimer=setTimeout(()=>{portTapTimer=null;if(!st||slot!==st.turn)return;localFieldHidden=false;applyLocalFieldVisibility();portKbdVis=!portKbdVis;const k=document.getElementById("port-kbd-overlay");if(k)k.style.display=portKbdVis?"grid":"none";if(portKbdVis&&typeof fitStage==="function")fitStage();},260);
+      ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation();
+      if(portTapTimer){
+        clearTimeout(portTapTimer);portTapTimer=null;
+        localFieldHidden=!localFieldHidden;
+        portKbdVis=false;
+        const k=document.getElementById("port-kbd-overlay");if(k)k.style.display="none";
+        btn.classList.remove("locked");
+        applyLocalFieldVisibility();
+        return;
+      }
+      // A single tap only hides the keyboard during the local player's turn.
+      // It never opens the keyboard and never changes field visibility.
+      portTapTimer=setTimeout(()=>{
+        portTapTimer=null;
+        if(!st||slot!==st.turn)return;
+        portKbdVis=false;
+        const k=document.getElementById("port-kbd-overlay");if(k)k.style.display="none";
+      },280);
     },true);
   }
   function dock(){
@@ -224,7 +243,7 @@
     const isP=document.getElementById("stage")?.classList.contains("port"),myT=slot===st.turn,canOk=myT&&!rolling&&(!st.dig||(st.rc>0&&edCell!==null));
     document.querySelectorAll('.vkey[data-kind="sound"]').forEach(b=>{b.innerHTML=okSVG(!canOk);b.setAttribute("aria-label","ОК / завершить ход");b.onclick=e=>{e.stopImmediatePropagation();passT();};});
     document.querySelectorAll('img[src*="btn_dice3"]').forEach(img=>{const canR=myT&&!rolling&&st.rc<3;img.style.opacity=canR?"1":"0.4";img.onclick=e=>{e.stopImmediatePropagation();roll4s();};});
-    const pk=document.getElementById("port-kbd-overlay");if(!st.dig||(isP&&pk&&pk.style.display!=="none"&&pk.style.display!=="")||(!isP&&typeof selR!=="undefined"&&selR>=0)){d.style.display="none";return;}
+    const pk=document.getElementById("port-kbd-overlay");if(!isP&&typeof selR!=="undefined"&&selR>=0){d.style.display="none";return;}
     const act=isAway(st.seats[st.turn])?"ОТОШЁЛ":(st.players[st.turn]||"");
     if(isP){const bEl=document.getElementById("calc-BONUS-p0"),sR=document.getElementById("stage").getBoundingClientRect(),topPx=bEl?(bEl.getBoundingClientRect().top-sR.top)+"px":(pk?.style.top||"76%");d.style.cssText=`position:absolute;z-index:35;background:#000;border-top:2px solid #FFF;display:flex;flex-direction:column;left:0;right:0;bottom:0;top:${topPx};padding:4px 6px 6px;gap:4px;box-sizing:border-box;`;d.innerHTML=`<div style="display:flex;justify-content:space-between;font-family:'BookmanLocal',serif;font-size:13px;font-weight:900;color:${myT?"#8ce99a":"#FFD54F"};padding:0 2px;"><span>${myT?"ВАШ ХОД":"ХОДИТ: "+act}</span><span>БРОСОК: ${st.rc}/3</span></div><div style="flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-items:center;">${st.dice.map((v,i)=>`<div class="onl-die" data-i="${i}" style="width:100%;aspect-ratio:1/1;cursor:pointer;">${dieSVG(v,st.frz[i])}</div>`).join("")}</div>`;}
     else{const rk=document.getElementById("land-right"),r=rk?.getBoundingClientRect(),sr=document.getElementById("stage").getBoundingClientRect(),canR=myT&&!rolling&&st.rc<3;d.style.cssText=`position:absolute;z-index:35;background:#141619;border:2px solid #FFD54F;display:flex;flex-direction:column;justify-content:space-between;padding:10px;left:${r?r.left-sr.left+"px":"76%"};top:${r?r.top-sr.top+"px":"0"};width:${r?r.width+"px":"24%"};height:${r?r.height+"px":"100%"};box-sizing:border-box;`;const bx=i=>`<div class="onl-die" data-i="${i}" style="width:62px;height:62px;cursor:pointer;">${dieSVG(st.dice[i],st.frz[i])}</div>`;d.innerHTML=`<div style="text-align:center;font-size:20px;font-weight:900;color:${myT?"#8ce99a":"#FFD54F"};background:#1b1f24;padding:6px;border-radius:10px;">${act}<div style="font-size:12px;color:#BBB;">БРОСОК ${st.rc}/3</div></div><div style="display:flex;flex-direction:column;align-items:center;gap:10px;"><div style="display:flex;gap:20px;">${bx(0)}${bx(1)}</div><div>${bx(2)}</div><div style="display:flex;gap:20px;">${bx(3)}${bx(4)}</div></div><div style="display:flex;gap:10px;height:58px;"><button id="onl-roll" style="flex:1;background:#1e2229;border:2px solid ${canR?"#FFD54F":"#444"};border-radius:12px;color:${canR?"#FFD54F":"#666"};font-family:'BookmanLocal',serif;font-weight:900;font-size:15px;cursor:pointer;">БРОСОК (${st.rc}/3)</button><button id="onl-done" style="width:74px;background:#18261c;border:2px solid ${canOk?"#4CAF50":"#444"};border-radius:12px;font-size:28px;cursor:pointer;">${likeSVG(!canOk)}</button></div>`;}
@@ -262,10 +281,13 @@
   function canEditCell(r,c){return Boolean(st&&slot>=0&&slot<=3&&st.seats[slot]&&st.seats[slot].uid===UID&&slot===st.turn&&Number.isInteger(r)&&r>=0&&r<16&&Number.isInteger(c)&&c>=0&&c<12&&Math.floor(c/3)===slot);}
   setTimeout(()=>{
     protectClearButton();mountSw();
-    if(typeof selectCell==="function"&&!selectCell.__pkGuarded){const _s=selectCell;const guarded=function(r,c){if(st&&(!canEditCell(r,c)||(edCell&&(edCell.r!==r||edCell.c!==c))))return;localFieldHidden=false;applyLocalFieldVisibility();const out=_s.apply(this,arguments);if(st&&slot===st.turn&&document.getElementById("stage")?.classList.contains("port")){portKbdVis=true;const k=document.getElementById("port-kbd-overlay");if(k)k.style.display="grid";}return out;};guarded.__pkGuarded=true;selectCell=guarded;}
+    if(typeof selectCell==="function"&&!selectCell.__pkGuarded){const _s=selectCell;const guarded=function(r,c){if(st&&(!canEditCell(r,c)||(edCell&&(edCell.r!==r||edCell.c!==c))))return;localFieldHidden=false;applyLocalFieldVisibility();return _s.apply(this,arguments);};guarded.__pkGuarded=true;selectCell=guarded;}
+    // Distinguish a single cell tap from a double tap. Delay opening the keyboard
+    // so the first tap of a double tap cannot flash it on screen.
+    if(typeof onPortCellClick==="function"&&!onPortCellClick.__pkGuarded){const guarded=function(r,p){if(viewOnly|| (st&&!canEditCell(r,p*3+(typeof portRound!=="undefined"?portRound:0))))return;selectCell(r,p*3+(typeof portRound!=="undefined"?portRound:0));if(cellTapTimer)clearTimeout(cellTapTimer);cellTapTimer=setTimeout(()=>{cellTapTimer=null;if(st&&slot===st.turn&&!localFieldHidden){portKbdVis=true;const k=document.getElementById("port-kbd-overlay");if(k){k.style.display="grid";if(typeof fitStage==="function")fitStage();}}},280);};guarded.__pkGuarded=true;onPortCellClick=guarded;}
     if(typeof inputChar==="function"&&!inputChar.__pkGuarded){const _ic=inputChar;const guarded=function(){if(st&&!canEditCell(selR,selC))return;const r=selR,c=selC,res=_ic.apply(this,arguments);if(st&&canEditCell(r,c)){const v=(grid[r][c]||"").trim();if(v&&v!=="-"){if(st.dig&&!okDice(r,st.dice,st.rc).includes(+v)){grid[r][c]="";if(typeof refreshAll==="function")refreshAll();return res;}edCell={r,c};}pushNow();}return res;};guarded.__pkGuarded=true;inputChar=guarded;}
     if(typeof backspace==="function"&&!backspace.__pkGuarded){const _bk=backspace;const guarded=function(){if(st&&!canEditCell(selR,selC))return;const r=selR,c=selC,res=_bk.apply(this,arguments);if(st&&canEditCell(r,c)){if(!(grid[r][c]||"").trim()&&edCell&&edCell.r===r&&edCell.c===c)edCell=null;pushNow();}return res;};guarded.__pkGuarded=true;backspace=guarded;}
-    if(typeof onCellDblClick==="function"&&!onCellDblClick.__pkGuarded){const _db=onCellDblClick;const guarded=function(r,c){if(st&&!canEditCell(r,c))return;return _db.apply(this,arguments);};guarded.__pkGuarded=true;onCellDblClick=guarded;}
+    if(typeof onCellDblClick==="function"&&!onCellDblClick.__pkGuarded){const _db=onCellDblClick;const guarded=function(r,c){if(st&&!canEditCell(r,c))return;if(cellTapTimer){clearTimeout(cellTapTimer);cellTapTimer=null;}if(typeof portTapTimer!=="undefined"&&portTapTimer){clearTimeout(portTapTimer);portTapTimer=null;}portKbdVis=false;const pk=document.getElementById("port-kbd-overlay");if(pk)pk.style.display="none";const out=_db.apply(this,arguments);if(st&&canEditCell(r,c)){edCell={r,c};pushNow();}return out;};guarded.__pkGuarded=true;onCellDblClick=guarded;}
     if(typeof cycleStreet==="function"&&!cycleStreet.__pkGuarded){const _cs=cycleStreet;const guarded=function(r,c){if(st&&!canEditCell(r,c))return;return _cs.apply(this,arguments);};guarded.__pkGuarded=true;cycleStreet=guarded;}
     if(typeof moveSel==="function"&&!moveSel.__pkGuarded){const _mv=moveSel;const guarded=function(dr,dc){if(st){const base=(selR<0||selC<0)?{r:0,c:slot*3}:{r:selR,c:selC};const nc=(base.c+dc+12)%12;if(!canEditCell(base.r,nc))return;}return _mv.apply(this,arguments);};guarded.__pkGuarded=true;moveSel=guarded;}
     if(typeof sanitizeCell==="function"&&!sanitizeCell.__pkGuarded){const _z=sanitizeCell;const guarded=function(r,c){if(st&&!canEditCell(r,c))return;_z.apply(this,arguments);if(!st||!canEditCell(r,c))return;const v=(grid[r][c]||"").trim();if(!v){if(edCell&&edCell.r===r&&edCell.c===c)edCell=null;}else{if(st.dig&&!okDice(r,st.dice,st.rc).includes(+v)){grid[r][c]="";return;}edCell={r,c};setTimeout(()=>{if(typeof portKbdVis!=="undefined")portKbdVis=false;const pk=document.getElementById("port-kbd-overlay");if(pk)pk.style.display="none";if(typeof selR!=="undefined"){selR=-1;selC=-1;}dock();},160);}pushNow();};guarded.__pkGuarded=true;sanitizeCell=guarded;}
