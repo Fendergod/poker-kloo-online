@@ -381,6 +381,7 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
 
 
 .p-name{pointer-events:none !important;cursor:default !important;}
+#turbo-ru-kbd{display:none !important;}
 </style>
 <!-- TURBO_HEAD -->
 <script>
@@ -412,11 +413,6 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   window.addEventListener("pagehide", window.__killIntroNow);
 })();
 </script>
-
-<style id="kloo-v137-lobby-keyboard-layer">
-/* Встроенная клавиатура должна быть поверх онлайн-лобби (z-index 999999). */
-#turbo-ru-kbd { z-index: 1000002 !important; position: fixed !important; pointer-events: auto !important; }
-</style>
 </head>
 <body>
 <div id="root">
@@ -547,7 +543,6 @@ function applySplashLayout(orient) {
   if (muteB) muteB.style.bottom = isP ? "1.8%" : "3.5%";
   if (gearB) gearB.style.bottom = isP ? "1.8%" : "3.5%";
 }
-function hideDuplicateSoundSetting() { const l=document.getElementById("lbl-snd-off"); if(l&&l.parentElement) l.parentElement.style.display="none"; }
 function updateSplashUI() {
   const c = getCfg(), mBtn = document.getElementById("sp-mute");
   if (!mBtn) return;
@@ -555,8 +550,7 @@ function updateSplashUI() {
     ? `<svg width="64%" height="64%" viewBox="0 0 24 24" fill="none" stroke="#F5D77F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#F5D77F"/><line x1="22" y1="9" x2="16" y2="15" stroke="#FF5252" stroke-width="2.6"/><line x1="16" y1="9" x2="22" y2="15" stroke="#FF5252" stroke-width="2.6"/></svg>`
     : `<svg width="64%" height="64%" viewBox="0 0 24 24" fill="none" stroke="#F5D77F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#F5D77F"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
 }
-function toggleSplashMute(e) { e.stopPropagation(); const muted = !getCfg().muted; const c = setCfg({muted, keySound: !muted}); updateSplashUI(); if (c.muted) stopMusic(); else playFadeMusic("intro.mp3"); }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",hideDuplicateSoundSetting);else hideDuplicateSoundSetting();
+function toggleSplashMute(e) { e.stopPropagation(); const c = setCfg({muted: !getCfg().muted}); updateSplashUI(); if (c.muted) stopMusic(); else playFadeMusic("intro.mp3"); }
 function openYouTube(e) { e.stopPropagation(); stopMusic(); const u = "https" + String.fromCharCode(58,47,47) + "youtube.com" + String.fromCharCode(47,64) + "AlexKloo" + String.fromCharCode(47) + "playlists"; if (window.Android && Android.openUrl) Android.openUrl(u); else window.open(u, "_blank"); setTimeout(() => { if (window.Android && Android.exitApp) Android.exitApp(); }, 350); }
 function onSplashClick(e) { if (!e.target.closest(".sp-btn") && e.target.id !== "sp-yt") closeSplash(); }
 function closeSplash() { splashVisible = false; stopMusic(); document.getElementById("splash").style.display = "none"; if (window.Android && Android.setOrient) Android.setOrient(getCfg().orient); setTimeout(fitStage, 150); }
@@ -663,7 +657,7 @@ function buildUI() {
     [["7",()=>inputChar("7")],["8",()=>inputChar("8")],["9",()=>inputChar("9")],["4",()=>inputChar("4")],["5",()=>inputChar("5")],["6",()=>inputChar("6")],
      ["1",()=>inputChar("1")],["2",()=>inputChar("2")],["3",()=>inputChar("3")],["minus",()=>inputChar("-")],["0",()=>inputChar("0")],["bksp",backspace],
      ["sound",toggleSoundQuick],["up",()=>moveSel(-1,0)],["theme",toggleThemeQuick],["left",()=>moveSel(0,-1)],["down",()=>moveSel(1,0)],["right",()=>moveSel(0,1)]
-    ].forEach(([k, fn]) => { const b = document.createElement("div"); b.className = "vkey"; b.dataset.kind = k; b.innerHTML = (k === "sound" ? `<span style="font-family:Impact,sans-serif;font-size:clamp(16px,2.4vh,30px);color:#FFF;font-weight:900;">OK</span>` : svgIcon(k)); b.onclick = fn; pad.appendChild(b); });
+    ].forEach(([k, fn]) => { const b = document.createElement("div"); b.className = "vkey"; b.dataset.kind = k; b.innerHTML = svgIcon(k); b.onclick = fn; pad.appendChild(b); });
     const rulesImg = document.createElement("img"); rulesImg.id = "land-rules"; rulesImg.src = "icons/rules.png"; rulesImg.onclick = toggleRules;
     right.appendChild(pad);  st.appendChild(left); st.appendChild(right);
   } else {
@@ -682,7 +676,7 @@ function buildUI() {
     const kbd = document.createElement("div"); kbd.id = "port-kbd-overlay";
     [["minus",()=>inputChar("-")],["1",()=>inputChar("1")],["2",()=>inputChar("2")],["3",()=>inputChar("3")],["4",()=>inputChar("4")],["5",()=>inputChar("5")],["theme",toggleThemeQuick],
      ["bksp",backspace],["6",()=>inputChar("6")],["7",()=>inputChar("7")],["8",()=>inputChar("8")],["9",()=>inputChar("9")],["0",()=>inputChar("0")],["sound",toggleSoundQuick]
-    ].forEach(([k, fn]) => { const b = document.createElement("div"); b.className = "vkey"; b.dataset.kind = k; b.innerHTML = (k === "sound" ? `<span style="font-family:Impact,sans-serif;font-size:clamp(16px,2.4vh,30px);color:#FFF;font-weight:900;">OK</span>` : svgIcon(k)); b.onclick = fn; kbd.appendChild(b); });
+    ].forEach(([k, fn]) => { const b = document.createElement("div"); b.className = "vkey"; b.dataset.kind = k; b.innerHTML = svgIcon(k); b.onclick = fn; kbd.appendChild(b); });
     const rOv = document.createElement("div"); rOv.id = "port-rules-overlay"; rOv.innerHTML = `<img src="icons/rules_port.png"><button id="port-rules-close" onclick="toggleRules()">✕</button>`;
     if (portKbdVis && !portKbdLock) kbd.style.display = "grid"; st.appendChild(pg); st.appendChild(kbd); 
   }
@@ -818,7 +812,7 @@ function buildUI() {
     [["7",()=>inputChar("7")],["8",()=>inputChar("8")],["9",()=>inputChar("9")],["4",()=>inputChar("4")],["5",()=>inputChar("5")],["6",()=>inputChar("6")],
      ["1",()=>inputChar("1")],["2",()=>inputChar("2")],["3",()=>inputChar("3")],["minus",()=>inputChar("-")],["0",()=>inputChar("0")],["bksp",backspace],
      ["sound",toggleSoundQuick],["up",()=>moveSel(-1,0)],["theme",toggleThemeQuick],["left",()=>moveSel(0,-1)],["down",()=>moveSel(1,0)],["right",()=>moveSel(0,1)]
-    ].forEach(([k, fn]) => { const b = document.createElement("div"); b.className = "vkey"; b.dataset.kind = k; b.innerHTML = (k === "sound" ? `<span style="font-family:Impact,sans-serif;font-size:clamp(16px,2.4vh,30px);color:#FFF;font-weight:900;">OK</span>` : svgIcon(k)); b.onclick = fn; pad.appendChild(b); });
+    ].forEach(([k, fn]) => { const b = document.createElement("div"); b.className = "vkey"; b.dataset.kind = k; b.innerHTML = svgIcon(k); b.onclick = fn; pad.appendChild(b); });
     const rulesImg = document.createElement("img"); rulesImg.id = "land-rules"; rulesImg.src = "icons/rules.png"; rulesImg.onclick = toggleRules;
     right.appendChild(pad);  st.appendChild(left); st.appendChild(right);
   } else {
@@ -837,7 +831,7 @@ function buildUI() {
     const kbd = document.createElement("div"); kbd.id = "port-kbd-overlay";
     [["minus",()=>inputChar("-")],["1",()=>inputChar("1")],["2",()=>inputChar("2")],["3",()=>inputChar("3")],["4",()=>inputChar("4")],["5",()=>inputChar("5")],["theme",toggleThemeQuick],
      ["bksp",backspace],["6",()=>inputChar("6")],["7",()=>inputChar("7")],["8",()=>inputChar("8")],["9",()=>inputChar("9")],["0",()=>inputChar("0")],["sound",toggleSoundQuick]
-    ].forEach(([k, fn]) => { const b = document.createElement("div"); b.className = "vkey"; b.dataset.kind = k; b.innerHTML = (k === "sound" ? `<span style="font-family:Impact,sans-serif;font-size:clamp(16px,2.4vh,30px);color:#FFF;font-weight:900;">OK</span>` : svgIcon(k)); b.onclick = fn; kbd.appendChild(b); });
+    ].forEach(([k, fn]) => { const b = document.createElement("div"); b.className = "vkey"; b.dataset.kind = k; b.innerHTML = svgIcon(k); b.onclick = fn; kbd.appendChild(b); });
     const rOv = document.createElement("div"); rOv.id = "port-rules-overlay"; rOv.innerHTML = `<img src="icons/rules_port.png"><button id="port-rules-close" onclick="toggleRules()">✕</button>`;
     if (portKbdVis && !portKbdLock) kbd.style.display = "grid"; st.appendChild(pg); st.appendChild(kbd); 
   }
@@ -936,9 +930,8 @@ function refreshAll() {
   if (finishTimer) clearTimeout(finishTimer);
   if (!viewOnly && actP.length && allFin) { const ab=actP.filter(p=>gT[p]>200); if (ab.length) { const mx=Math.max(...ab.map(p=>gT[p])); finishTimer=setTimeout(()=>checkLeaderboard(ab.find(p=>gT[p]===mx),mx),2000); } }
 }
-function applyThemeOnly() { const st=document.getElementById("stage"); if(!st) return; const dark=getCfg().theme==="dark"; st.classList.toggle("dark",dark); st.classList.toggle("light",!dark); if(typeof refreshAll==="function") refreshAll(); }
-function toggleThemeQuick() { if (!viewOnly) { setCfg({theme:getCfg().theme==="dark"?"light":"dark"}); applyThemeOnly(); } }
-function toggleSoundQuick() { /* Управление звуком перенесено на динамик главного меню. */ }
+function toggleThemeQuick() { if (!viewOnly) { setCfg({theme:getCfg().theme==="dark"?"light":"dark"}); buildUI(); } }
+function toggleSoundQuick() { if (!viewOnly) { const n=!getCfg().keySound; setCfg({keySound:n}); if (n) playKeySound(true); document.querySelectorAll('.vkey[data-kind="sound"]').forEach(el=>el.innerHTML=svgIcon("sound")); } }
 function toggleRules() { if (!viewOnly) { const el=document.getElementById(getCfg().orient==="portrait"?"port-rules-overlay":"land-rules"); el.style.display=el.style.display==="block"?"none":"block"; } }
 function resetGame() { if (!viewOnly) { sessionId=Date.now().toString(); grid=Array.from({length:16},()=>Array(12).fill("")); selR=-1; selC=-1; refreshAll(); } }
 function openModal(id) {
@@ -952,7 +945,7 @@ function syncSettingsUI() {
   document.getElementById("sw-step").classList.toggle("on",c.autoStep); document.getElementById("lbl-man").classList.toggle("act",!c.autoStep); document.getElementById("lbl-auto").classList.toggle("act",c.autoStep);
   document.getElementById("sw-snd").classList.toggle("on",c.keySound); document.getElementById("lbl-snd-off").classList.toggle("act",!c.keySound); document.getElementById("lbl-snd-on").classList.toggle("act",c.keySound);
 }
-function toggleThemeSetting() { setCfg({theme:getCfg().theme==="dark"?"light":"dark"}); syncSettingsUI(); applyThemeOnly(); }
+function toggleThemeSetting() { setCfg({theme:getCfg().theme==="dark"?"light":"dark"}); syncSettingsUI(); buildUI(); }
 function toggleOrientSetting() { const no = getCfg().orient==="portrait"?"landscape":"portrait"; setCfg({orient:no}); syncSettingsUI(); buildUI(); }
 function toggleStepSetting() { setCfg({autoStep:!getCfg().autoStep}); syncSettingsUI(); }
 function toggleSoundSetting() { const n=!getCfg().keySound; setCfg({keySound:n}); if (n) playKeySound(true); syncSettingsUI(); buildUI(); }
@@ -1298,7 +1291,7 @@ exitLeaderView = function() {
     ruKbd.appendChild(d);
   });
   document.addEventListener("pointerdown", function(e) {
-    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp, #onl-nick-inp") : null;
+    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp") : null;
     if (inp && !inp.disabled) { e.preventDefault(); inp.readOnly = true; activeTextInp = inp; ruKbd.style.display = "flex"; }
     else if (ruKbd.style.display === "flex" && !e.target.closest("#turbo-ru-kbd")) { ruKbd.style.display = "none"; activeTextInp = null; }
   }, true);
@@ -1557,7 +1550,7 @@ exitLeaderView = function() {
     });
   }
   document.addEventListener("pointerdown", function(e) {
-    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp, #onl-nick-inp") : null;
+    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp") : null;
     const kbd = document.getElementById("turbo-ru-kbd");
     if (inp && !inp.disabled) {
       clearEditingNameHighlight();
@@ -1959,16 +1952,6 @@ html, body, #root, #stage { height: 100dvh !important; max-height: 100dvh !impor
   }
 })();
 </script>
-<script src="online_engine.js?v=140"></script>
-
-<style id="pk-v139-exit-layout">
-#modal-exit .modal-box { width:min(92vw,440px) !important; max-width:calc(100vw - 24px) !important; box-sizing:border-box !important; padding:clamp(10px,3vw,18px) !important; }
-#modal-exit .m-title { width:100% !important; box-sizing:border-box !important; text-align:center !important; line-height:1.15 !important; overflow-wrap:anywhere !important; }
-#modal-exit .exit-actions-layout { display:flex !important; flex-direction:column !important; gap:clamp(7px,2vw,12px) !important; width:100% !important; box-sizing:border-box !important; }
-#modal-exit .exit-actions-layout > div { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:clamp(6px,2vw,12px) !important; width:100% !important; box-sizing:border-box !important; }
-#modal-exit .exit-actions-layout .m-btn { display:flex !important; align-items:center !important; justify-content:center !important; width:100% !important; min-width:0 !important; min-height:clamp(46px,12vw,66px) !important; box-sizing:border-box !important; padding:7px 4px !important; font-size:clamp(10px,3.2vw,15px) !important; line-height:1.12 !important; white-space:normal !important; overflow-wrap:anywhere !important; word-break:normal !important; text-align:center !important; }
-#modal-exit #btn-leave-table { min-height:clamp(48px,13vw,72px) !important; font-size:clamp(12px,3.8vw,17px) !important; letter-spacing:0.2px !important; }
-</style>
-
+<script src="online_engine.js?v=141"></script>
 </body>
 </html>
