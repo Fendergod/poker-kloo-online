@@ -4,7 +4,7 @@
   try{UID=localStorage.getItem("pk_uid")||"";MY_NAME=(localStorage.getItem("pk_myname")||"").slice(0,7);savedNick=(localStorage.getItem("pk_nick")||MY_NAME||"").slice(0,7);}catch(e){}
   if(!UID){UID="u_"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pk_uid",UID);}catch(e){}}
   let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,fieldVisible=true,pendingWrite=Promise.resolve();
-  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:false,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
+  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:true,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
   async function getR(){
     try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));s.diceOwner=Number.isInteger(d.diceOwner)?d.diceOwner:null;
 let kicked=false;
@@ -101,14 +101,16 @@ return s;}catch(e){return null;}
     b.style.cssText="grid-column:1/-1;background:linear-gradient(180deg,#FFD54F 0%,#FFA000 55%,#FF8F00 100%);color:#1A1000;border:2px solid #FFF8E1;font-weight:900;letter-spacing:0.6px;box-shadow:0 3px 10px rgba(255,160,0,0.45);";
     b.onclick=leaveSeat;gr.insertBefore(b,btns[2]);
   }
-  let edSeat=-1,edSeatVal="";
+  let edSeat=-1,edSeatVal="",lobbyTimer=null;
   async function openLobby(){
     let m=document.getElementById("modal-onl-lobby");
-    if(!m){m=document.createElement("div");m.id="modal-onl-lobby";m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:999999;display:flex;align-items:center;justify-content:center;padding:14px;";m.innerHTML=`<div style="background:#141414;border:2.5px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:360px;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;"><div style="color:#FFD54F;font-size:20px;font-weight:900;margin-bottom:10px;">ОНЛАЙН-СТОЛ</div><input id="onl-nick-inp" type="text" readonly placeholder="СТОЛ ПУСТ" style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px;border-radius:10px;border:2px solid #FFD54F;background:#000;color:#FFEA00;font-family:inherit;font-size:15px;font-weight:900;text-align:center;outline:none;pointer-events:none;"><div id="onl-seats" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><button id="onl-watch" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #888;background:#222;color:#EEE;font-weight:bold;cursor:pointer;">НАБЛЮДАТЬ</button><button id="onl-back" style="padding:10px 14px;border-radius:10px;border:1.5px solid #666;background:#1a1a1a;color:#AAA;font-weight:bold;cursor:pointer;">НАЗАД</button></div></div>`;document.body.appendChild(m);document.getElementById("onl-watch").onclick=ev=>{ev.stopPropagation();slot=99;m.style.display="none";enterG();};document.getElementById("onl-back").onclick=ev=>{ev.stopPropagation();edSeat=-1;m.style.display="none";};}
-    m.style.display="flex";const list=document.getElementById("onl-seats");list.innerHTML="Подключение...";const s=await getR();if(!s){list.innerHTML="Ошибка Firebase";return;}st=s;
-    const renderRows=()=>{
+    if(!m){m=document.createElement("div");m.id="modal-onl-lobby";m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:999999;display:flex;align-items:center;justify-content:center;padding:14px;";m.innerHTML=`<div style="background:#141414;border:2.5px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:360px;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;"><div style="color:#FFD54F;font-size:20px;font-weight:900;margin-bottom:10px;">ОНЛАЙН-СТОЛ</div><input id="onl-nick-inp" type="text" readonly placeholder="СТОЛ ПУСТ" style="width:100%;box-sizing:border-box;margin-bottom:10px;padding:10px;border-radius:10px;border:2px solid #FFD54F;background:#000;color:#FFEA00;font-family:inherit;font-size:15px;font-weight:900;text-align:center;outline:none;pointer-events:none;"><div id="onl-seats" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div><div style="display:flex;gap:8px;"><button id="onl-watch" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid #888;background:#222;color:#EEE;font-weight:bold;cursor:pointer;">НАБЛЮДАТЬ</button><button id="onl-back" style="padding:10px 14px;border-radius:10px;border:1.5px solid #666;background:#1a1a1a;color:#AAA;font-weight:bold;cursor:pointer;">НАЗАД</button></div></div>`;document.body.appendChild(m);document.getElementById("onl-watch").onclick=ev=>{ev.stopPropagation();if(lobbyTimer){clearInterval(lobbyTimer);lobbyTimer=null;}slot=99;m.style.display="none";enterG();};document.getElementById("onl-back").onclick=ev=>{ev.stopPropagation();if(lobbyTimer){clearInterval(lobbyTimer);lobbyTimer=null;}edSeat=-1;const rk=document.getElementById("turbo-ru-kbd");if(rk)rk.style.display="none";m.style.display="none";};}
+    m.style.display="flex";const list=document.getElementById("onl-seats");list.innerHTML="Подключение...";
+    const renderRows=(s)=>{
+      if(!s)return;st=s;
       const ni=document.getElementById("onl-nick-inp");
       if(ni){const act=[];for(let k=0;k<4;k++){if(s.seats[k])act.push(s.players[k]||("ИГРОК-"+(k+1)));}const ln=act.join("-");ni.value=ln;ni.style.fontSize=ln.length>22?"12px":(ln.length>14?"14px":"16px");}
+      if(edSeat>=0&&document.getElementById("seat-ed-inp"))return;
       list.innerHTML="";
       for(let i=0;i<4;i++){
         const seat=s.seats[i],mine=seat&&seat.uid===UID,occ=Boolean(seat&&!mine),aw=occ&&isAway(seat,i),pNm=seat?(s.players[i]||("ИГРОК-"+(i+1))):("ИГРОК-"+(i+1));
@@ -117,18 +119,26 @@ return s;}catch(e){return null;}
           row.innerHTML=`<input id="seat-ed-inp" maxlength="7" value="${edSeatVal}" placeholder="ИМЯ (ДО 7)" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1.5px solid #FFD54F;background:#000;color:#FFEA00;font-family:inherit;font-weight:900;font-size:15px;outline:none;"><button id="seat-ed-ok" style="padding:7px 12px;border-radius:6px;border:none;background:#2E7D32;color:#FFF;font-family:inherit;font-weight:900;font-size:13px;cursor:pointer;">ВОЙТИ</button>`;
           list.appendChild(row);
           const ei=document.getElementById("seat-ed-inp"),ok=document.getElementById("seat-ed-ok");
-          if(ei){ei.focus();ei.oninput=()=>{edSeatVal=ei.value.slice(0,7);};ei.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();ok.click();}};}
-          if(ok)ok.onclick=async ev=>{ev.stopPropagation();const nm=(ei?.value||edSeatVal).trim().slice(0,7);if(!nm){ei?.focus();return;}ok.disabled=true;ok.textContent="...";try{const claim=await claimSeat(i,nm);if(!claim.ok){edSeat=-1;await openLobby();return;}slot=claim.slot;st=claim.state;edSeat=-1;edSeatVal="";try{localStorage.setItem("pk_myname",st.players[slot]);localStorage.setItem("pk_nick",st.players[slot]);}catch(e){}m.style.display="none";enterG();}catch(err){ok.disabled=false;ok.textContent="ОШИБКА";}};
+          if(ei){
+            const rk=document.getElementById("turbo-ru-kbd");
+            if(rk){ei.readOnly=true;ei.setAttribute("inputmode","none");rk.style.setProperty("z-index","1000005","important");rk.style.display="flex";window._lobbyEdInp=ei;}
+            else{ei.focus();}
+            ei.oninput=()=>{edSeatVal=ei.value.slice(0,7);};
+            ei.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();ok.click();}};
+          }
+          if(ok)ok.onclick=async ev=>{ev.stopPropagation();const rk=document.getElementById("turbo-ru-kbd");if(rk)rk.style.display="none";window._lobbyEdInp=null;const nm=(ei?.value||edSeatVal).trim().slice(0,7);if(!nm){ei?.focus();return;}ok.disabled=true;ok.textContent="...";try{const claim=await claimSeat(i,nm);if(!claim.ok){edSeat=-1;const s2=await getR();renderRows(s2);return;}if(lobbyTimer){clearInterval(lobbyTimer);lobbyTimer=null;}slot=claim.slot;st=claim.state;edSeat=-1;edSeatVal="";try{localStorage.setItem("pk_myname",st.players[slot]);localStorage.setItem("pk_nick",st.players[slot]);}catch(e){}m.style.display="none";enterG();}catch(err){ok.disabled=false;ok.textContent="ОШИБКА";}};
         }else{
           const b=document.createElement("button");b.disabled=occ&&!aw;
           b.style.cssText=`width:100%;padding:11px;border-radius:10px;font-family:inherit;font-weight:900;font-size:14px;display:flex;justify-content:space-between;align-items:center;cursor:${occ&&!aw?"not-allowed":"pointer"};opacity:${occ&&!aw?"0.65":"1"};background:${mine?"#146c38":occ?"#2a1a1a":"#1e241b"};border:2px solid ${mine?"#FFD54F":occ?"#633":"#4CAF50"};color:${occ&&!aw?"#999":"#FFF"};`;
           b.innerHTML=`<span>${pNm}</span><span style="font-size:11px;">${mine?"ВЕРНУТЬСЯ":aw?"ОТОШЁЛ":occ?"ЗАНЯТО":"СЕСТЬ"}</span>`;
-          b.onclick=async ev=>{ev.stopPropagation();if(occ&&!aw)return;if(!seat){edSeat=i;edSeatVal="";renderRows();return;}b.disabled=true;b.textContent="ПОДКЛЮЧЕНИЕ...";try{const claim=await claimSeat(i,"");if(!claim.ok){b.disabled=false;await openLobby();return;}slot=claim.slot;st=claim.state;m.style.display="none";enterG();}catch(err){b.disabled=false;b.textContent="ОШИБКА СВЯЗИ";}};
+          b.onclick=async ev=>{ev.stopPropagation();if(occ&&!aw)return;if(!seat){edSeat=i;edSeatVal="";renderRows(st);return;}b.disabled=true;b.textContent="ПОДКЛЮЧЕНИЕ...";try{const claim=await claimSeat(i,"");if(!claim.ok){b.disabled=false;const s2=await getR();renderRows(s2);return;}if(lobbyTimer){clearInterval(lobbyTimer);lobbyTimer=null;}slot=claim.slot;st=claim.state;m.style.display="none";enterG();}catch(err){b.disabled=false;b.textContent="ОШИБКА СВЯЗИ";}};
           list.appendChild(b);
         }
       }
     };
-    renderRows();
+    const s0=await getR();if(!s0){list.innerHTML="Ошибка Firebase";return;}renderRows(s0);
+    if(lobbyTimer)clearInterval(lobbyTimer);
+    lobbyTimer=setInterval(async()=>{if(m.style.display==="none"){clearInterval(lobbyTimer);lobbyTimer=null;return;}const sn=await getR();if(sn)renderRows(sn);},1500);
   }
   window.openLobby=openLobby;
 
@@ -159,7 +169,7 @@ if(typeof window.svgIcon==="function"&&!window.svgIcon._onlPatched){
   window.svgIcon=function(k){
     if(k==="sound"){
       const myT=st&&slot===st.turn,canOk=myT&&!rolling&&(!st.dig||st.rc>0);
-      const isP=document.getElementById("stage")?.classList.contains("port");if(st&&st.dig&&!isP)return `<img src="icons/port_kbd.png" style="max-width:86%;max-height:86%;object-fit:contain;pointer-events:none;">`;
+      const isP=document.getElementById("stage")?.classList.contains("port");if((!st||st.dig)&&!isP)return `<img src="icons/port_kbd.png" style="max-width:86%;max-height:86%;object-fit:contain;pointer-events:none;">`;
       return okSVG(!canOk);
     }
     return _si.apply(this,arguments);

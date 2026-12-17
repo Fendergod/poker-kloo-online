@@ -1330,9 +1330,9 @@ exitLeaderView = function() {
       b.className = "tr-key" + (ch === "ГОТОВО" ? " act-ok" : (ch === "⌫" ? " act-del" : ""));
       b.textContent = ch; if (ch === "ПРОБЕЛ") b.style.flex = "2.2";
       b.addEventListener("pointerdown", function(ev) {
-        ev.preventDefault(); ev.stopPropagation(); if (!activeTextInp) return;
+        ev.preventDefault(); ev.stopPropagation(); if (!activeTextInp && window._lobbyEdInp) activeTextInp = window._lobbyEdInp; if (!activeTextInp) return;
         const maxL = activeTextInp.maxLength > 0 ? activeTextInp.maxLength : 18;
-        if (ch === "ГОТОВО") { ruKbd.style.display = "none"; activeTextInp = null; return; }
+        if (ch === "ГОТОВО") { const wasL = activeTextInp && activeTextInp.id === "seat-ed-inp"; ruKbd.style.display = "none"; activeTextInp = null; if (wasL) document.getElementById("seat-ed-ok")?.click(); return; }
         if (ch === "⌫") activeTextInp.value = activeTextInp.value.slice(0, -1);
         else if (ch === "ПРОБЕЛ") { if (activeTextInp.value.length < maxL) activeTextInp.value += " "; }
         else if (activeTextInp.value.length < maxL) activeTextInp.value += ch;
@@ -1343,9 +1343,9 @@ exitLeaderView = function() {
     ruKbd.appendChild(d);
   });
   document.addEventListener("pointerdown", function(e) {
-    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp") : null;
+    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp, #seat-ed-inp") : null;
     if (inp && !inp.disabled) { e.preventDefault(); inp.readOnly = true; activeTextInp = inp; ruKbd.style.display = "flex"; }
-    else if (ruKbd.style.display === "flex" && !e.target.closest("#turbo-ru-kbd")) { ruKbd.style.display = "none"; activeTextInp = null; }
+    else if (ruKbd.style.display === "flex" && !e.target.closest("#turbo-ru-kbd, #seat-ed-inp, #seat-ed-ok")) { ruKbd.style.display = "none"; activeTextInp = null; }
   }, true);
 
   let skipAutoOnce = false;
@@ -1602,7 +1602,7 @@ exitLeaderView = function() {
     });
   }
   document.addEventListener("pointerdown", function(e) {
-    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp") : null;
+    const inp = e.target.closest ? e.target.closest("input.p-name, #save-name-inp, #seat-ed-inp") : null;
     const kbd = document.getElementById("turbo-ru-kbd");
     if (inp && !inp.disabled) {
       clearEditingNameHighlight();
