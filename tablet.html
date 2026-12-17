@@ -1475,6 +1475,16 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
       }
     };
   }
+  const _dbl=window.onCellDblClick;
+  if(typeof _dbl==="function"){
+    window.onCellDblClick=function(r,c){
+      if(typeof grid!=="undefined"&&grid[r]&&grid[r][c]!==undefined){
+        const before=grid[r][c];
+        _dbl.apply(this,arguments);
+        if(grid[r][c]!==before&&typeof sanitizeCell==="function")sanitizeCell(r,c);
+      }else{_dbl.apply(this,arguments);}
+    };
+  }
 })();
 </script>
 <script src="online_engine.js?v=141"></script>
