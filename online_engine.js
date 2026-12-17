@@ -182,7 +182,7 @@
     localFieldHidden=false;portKbdVis=false;
     const root=document.getElementById('root'),stage=document.getElementById('stage');
     if(root){root.style.display='block';root.style.visibility='visible';}
-    if(stage){stage.style.display='grid';stage.style.visibility='visible';stage.style.opacity='1';}
+    if(stage){stage.style.display='flex';stage.style.visibility='visible';stage.style.opacity='1';}
     const pk=document.getElementById('port-kbd-overlay');if(pk)pk.style.display='none';
     applyLocalFieldVisibility();
   }
