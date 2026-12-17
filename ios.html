@@ -467,6 +467,37 @@ html, body {
   window.addEventListener("pagehide", window.__killIntroNow);
 })();
 </script>
+<style id="v153-port-names">
+#stage.port .p-name,
+#stage.port .p-name:disabled {
+  opacity: 1 !important;
+  -webkit-opacity: 1 !important;
+  filter: none !important;
+  font-family: 'ImpactLocal', sans-serif !important;
+  font-weight: normal !important;
+  font-size: clamp(11px, 3.2vw, 15px) !important;
+  letter-spacing: 0.4px !important;
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+  border: 1px solid #FFFFFF !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+#stage.port.dark .p-name,
+#stage.port.dark .p-name:disabled {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important;
+  border: 1px solid #000000 !important;
+}
+#stage.port .p-name.leader,
+#stage.port .p-name.leader:disabled {
+  border: 2.5px solid #FFD54F !important;
+  border-radius: 5px !important;
+  box-shadow: 0 0 12px rgba(255, 213, 79, 0.9) !important;
+}
+</style>
 </head>
 <body>
 <div id="root">
