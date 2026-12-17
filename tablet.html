@@ -1463,31 +1463,6 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
 </script>
 <script>
 (function(){
-  try{
-    const c=JSON.parse(localStorage.getItem("poker_cfg")||"null");
-    if(!c||typeof c.muted!=="boolean"){
-      localStorage.setItem("poker_cfg",JSON.stringify(Object.assign({muted:true,theme:"light",orient:"landscape",autoStep:true,keySound:false},c||{})));
-    }
-  }catch(e){}
-  if(typeof toggleSplashMute==="function"){
-    toggleSplashMute=function(e){
-      if(e)e.stopPropagation();
-      const nextMuted=!getCfg().muted;
-      setCfg({muted:nextMuted,keySound:!nextMuted});
-      if(typeof updateSplashUI==="function")updateSplashUI();
-      if(nextMuted){if(typeof stopMusic==="function")stopMusic();}
-      else{if(typeof playFadeMusic==="function")playFadeMusic("intro.mp3");if(typeof playKeySound==="function")playKeySound(true);}
-    };
-  }
-  if(typeof playKeySound==="function"){
-    const _pk=playKeySound;
-    playKeySound=function(isMax){
-      const cfg=typeof getCfg==="function"?getCfg():{muted:true};
-      if(cfg.muted)return;
-      cfg.keySound=true;
-      return _pk.apply(this,arguments);
-    };
-  }
   const _sc=window.selectCell;
   if(typeof _sc==="function"){
     window.selectCell=function(r,c){
