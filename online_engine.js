@@ -71,7 +71,7 @@ function dieSVG(v,frz,foreign){
       const s=await getR()||st,leaving=slot,oldTurn=s.turn;
       if(s.seats[leaving]&&s.seats[leaving].uid===UID){
         s.seats.splice(leaving,1);s.seats.push(null);
-        s.players.splice(leaving,1);s.players.push("ИГРОК-4");for(let j=0;j<4;j++){if(!s.seats[j])s.players[j]="ИГРОК-"+(j+1);}if(Array.isArray(s.turnBaseGrid)){for(let r=0;r<16;r++){const bc=s.turnBaseGrid[r].slice();for(let c=leaving*3;c<9;c++)s.turnBaseGrid[r][c]=bc[c+3]||"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}}s.edCell=null;
+        s.players.splice(leaving,1);s.players.push("ИГРОК-"+(s.players.length+1));if(Array.isArray(s.turnBaseGrid)){for(let r=0;r<16;r++){const bc=s.turnBaseGrid[r].slice();for(let c=leaving*3;c<9;c++)s.turnBaseGrid[r][c]=bc[c+3]||"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}}s.edCell=null;
         for(let r=0;r<16;r++){
           const cols=s.grid[r].slice();
           for(let c=leaving*3;c<9;c++)s.grid[r][c]=cols[c+3]||"";
@@ -107,7 +107,8 @@ function dieSVG(v,frz,foreign){
   }
   function mountLeaveBtn(){
     const box=document.querySelector("#modal-exit .modal-box"),gr=box?.querySelector("div[style*='grid-template-columns']");if(!box||!gr||document.getElementById("btn-leave-table"))return;
-    const btns=Array.from(gr.querySelectorAll("button"));if(btns.length<4)return;
+    const btns=Array.from(gr.querySelectorAll("button"));if(btns.length<2)return;
+    if(btns.length<4){const b=document.createElement("button");b.id="btn-leave-table";b.className="m-btn";b.textContent="ПОКИНУТЬ СТОЛ";b.style.cssText="grid-column:1/-1;background:linear-gradient(180deg,#FFD54F 0%,#FF8F00 100%);color:#1a1000;border:2px solid #FFF8E1;font-weight:900;letter-spacing:1px;box-shadow:0 0 14px rgba(255,179,0,0.55);";b.onclick=leaveSeat;gr.insertBefore(b,btns[0]);return;}
     const b=document.createElement("button");b.id="btn-leave-table";b.className="m-btn";b.textContent="ПОКИНУТЬ СТОЛ";
     b.style.cssText="grid-column:1/-1;background:linear-gradient(180deg,#FFD54F 0%,#FFA000 55%,#FF8F00 100%);color:#1A1000;border:2px solid #FFF8E1;font-weight:900;letter-spacing:0.6px;box-shadow:0 3px 10px rgba(255,160,0,0.45);";
     b.onclick=leaveSeat;gr.insertBefore(b,btns[2]);
