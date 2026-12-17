@@ -606,7 +606,15 @@ function updateSplashUI() {
     ? `<svg width="64%" height="64%" viewBox="0 0 24 24" fill="none" stroke="#F5D77F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#F5D77F"/><line x1="22" y1="9" x2="16" y2="15" stroke="#FF5252" stroke-width="2.6"/><line x1="16" y1="9" x2="22" y2="15" stroke="#FF5252" stroke-width="2.6"/></svg>`
     : `<svg width="64%" height="64%" viewBox="0 0 24 24" fill="none" stroke="#F5D77F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#F5D77F"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
 }
-function toggleSplashMute(e) { e.stopPropagation(); const nm = !getCfg().muted; const c = setCfg({muted: nm, keySound: !nm}); if (typeof syncSettingsUI === "function") syncSettingsUI(); updateSplashUI(); if (c.muted) stopMusic(); else { playKeySound(true); playFadeMusic("intro.mp3"); } }); updateSplashUI(); if (c.muted) stopMusic(); else playFadeMusic("intro.mp3"); }
+function toggleSplashMute(e) {
+  e.stopPropagation();
+  const nm = !getCfg().muted;
+  const c = setCfg({muted: nm, keySound: !nm});
+  if (typeof syncSettingsUI === "function") syncSettingsUI();
+  updateSplashUI();
+  if (c.muted) stopMusic();
+  else { playKeySound(true); playFadeMusic("intro.mp3"); }
+}
 function openYouTube(e) { e.stopPropagation(); stopMusic(); const u = "https" + String.fromCharCode(58,47,47) + "youtube.com" + String.fromCharCode(47,64) + "AlexKloo" + String.fromCharCode(47) + "playlists"; if (window.Android && Android.openUrl) Android.openUrl(u); else window.open(u, "_blank"); setTimeout(() => { if (window.Android && Android.exitApp) Android.exitApp(); }, 350); }
 function onSplashClick(e) { if (!e.target.closest(".sp-btn") && e.target.id !== "sp-yt") closeSplash(); }
 function closeSplash() { splashVisible = false; stopMusic(); document.getElementById("splash").style.display = "none"; if (window.Android && Android.setOrient) Android.setOrient(getCfg().orient); setTimeout(fitStage, 150); }
