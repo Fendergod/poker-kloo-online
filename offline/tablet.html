@@ -382,12 +382,66 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
 
 /* Unified app mode selector */
 #app-mode-toggle{width:100%;min-height:82px;padding:10px 7%;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#1A1C20;border:2px solid #45545B;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.025);cursor:pointer;color:#fff;font-family:'BookmanLocal',serif;font-weight:900;font-size:clamp(15px,2.4vh,25px)}
-#app-mode-toggle .mode-side{flex:1 1 0;white-space:nowrap}#app-mode-toggle .mode-side.active{color:#FFD54F}
-#app-mode-toggle .mode-switch{position:relative;flex:0 0 76px;height:48px;border-radius:26px;background:#37474F;border:2px solid #90A4AE}
-#app-mode-toggle .mode-switch:after{content:'';position:absolute;width:38px;height:38px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006;transition:left .15s}
-#app-mode-toggle.is-online .mode-switch:after{left:33px}
+#app-mode-toggle .mode-side{flex:1 1 0;white-space:nowrap;color:#78909C}
+#app-mode-toggle .mode-side.active{color:#FFEA00}
+/* Геометрия и анимация полностью повторяют родной переключатель .t-sw из офлайн-игры */
+#app-mode-toggle .mode-switch{position:relative;flex:0 0 78px;width:78px;height:36px;box-sizing:content-box;border-radius:18px;background:#B0BEC5;border:2px solid #78909C;flex-shrink:0}
+#app-mode-toggle .mode-switch:after{content:'';position:absolute;width:26px;height:26px;left:3px;top:3px;border-radius:50%;background:#FFF;box-shadow:0 1px 5px rgba(0,0,0,.25);transition:left .15s,background .15s}
+#app-mode-toggle.is-online .mode-switch{background:#5C4B99;border-color:#FFEA00}
+#app-mode-toggle.is-online .mode-switch:after{left:45px;background:#FFEA00}
 #settings-youtube{display:block;width:100%;height:clamp(58px,9vh,86px);padding:0;border:0;background:transparent;cursor:pointer;overflow:hidden}#settings-youtube img{display:block;width:100%;height:100%;object-fit:fill}
 @media(max-width:520px){#app-mode-toggle{min-height:70px;padding:8px 5%;gap:7px}}
+
+
+/* === Геометрия: золотая кнопка и переключатель режима === */
+#app-mode-toggle .mode-switch {
+  position:relative !important;
+  flex:0 0 78px !important;
+  width:78px !important;
+  height:36px !important;
+  box-sizing:content-box !important;
+  border-radius:18px !important;
+  border:2px solid #78909C !important;
+  background:#B0BEC5 !important;
+  flex-shrink:0 !important;
+}
+#app-mode-toggle .mode-switch:after {
+  content:'' !important;
+  position:absolute !important;
+  width:26px !important;
+  height:26px !important;
+  left:3px !important;
+  top:3px !important;
+  border-radius:50% !important;
+  background:#FFF !important;
+  box-shadow:0 1px 5px rgba(0,0,0,.25) !important;
+  transition:left .15s,background .15s !important;
+}
+#app-mode-toggle.is-online .mode-switch {
+  background:#5C4B99 !important;
+  border-color:#FFEA00 !important;
+}
+#app-mode-toggle.is-online .mode-switch:after {
+  left:45px !important;
+  background:#FFEA00 !important;
+}
+#settings-youtube {
+  display:block !important;
+  width:100% !important;
+  height:clamp(58px,9vh,86px) !important;
+  padding:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  cursor:pointer !important;
+  overflow:hidden !important;
+}
+#settings-youtube img {
+  display:block !important;
+  width:100% !important;
+  height:100% !important;
+  object-fit:contain !important;
+  object-position:center !important;
+}
 
 </style>
 </head>
@@ -415,7 +469,7 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   <div class="modal-box">
     <div class="m-hdr"><div style="width:36px"></div><div class="m-title">НАСТРОЙКИ</div><button class="m-close" onclick="closeModal('modal-settings')">✕</button></div>
     <button class="m-btn" style="background:#6A1B9A" onclick="openSlots('load')">ЗАГРУЗИТЬ ИГРУ</button>
-    <button id="app-mode-toggle" type="button" onclick="switchAppMode(event)" aria-label="Переключить режим игры"><span class="mode-side">ОФЛАЙН</span><span class="mode-switch"></span><span class="mode-side">ОНЛАЙН</span></button>
+    <button id="app-mode-toggle" class="is-offline" type="button" onclick="switchAppMode(event)" aria-label="Переключить режим игры"><span class="mode-side active">ОФЛАЙН</span><span class="mode-switch"></span><span class="mode-side">ОНЛАЙН</span></button>
     <div class="t-row"><div id="lbl-light" class="t-lbl left">СВЕТЛАЯ ТЕМА</div><div id="sw-theme" class="t-sw" onclick="toggleThemeSetting()"><div class="t-knob"></div></div><div id="lbl-dark" class="t-lbl right">ТЁМНАЯ ТЕМА</div></div>
     <div class="t-row"><div id="lbl-land" class="t-lbl left">ГОРИЗОНТАЛЬНАЯ</div><div id="sw-orient" class="t-sw" onclick="toggleOrientSetting()"><div class="t-knob"></div></div><div id="lbl-port" class="t-lbl right">ВЕРТИКАЛЬНАЯ</div></div>
     <div class="t-row"><div id="lbl-man" class="t-lbl left">РУЧНОЙ ПЕРЕХОД</div><div id="sw-step" class="t-sw" onclick="toggleStepSetting()"><div class="t-knob"></div></div><div id="lbl-auto" class="t-lbl right">АВТОПЕРЕХОД</div></div>
