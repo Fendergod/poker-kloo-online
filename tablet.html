@@ -394,8 +394,8 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   background:#1A1C20; border:2px solid #45545B; border-radius:12px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.025);
 }
 #settings-mode-static .mode-label { flex:1 1 0; font-family:'BookmanLocal',serif; font-weight:900; font-size:clamp(15px,2.4vh,25px); white-space:nowrap; }
-#settings-mode-static .mode-offline { color:#FFEA00; text-align:right; }
-#settings-mode-static .mode-online { color:#78909C; text-align:left; }
+#settings-mode-static .mode-offline { color:#78909C; text-align:left; }
+#settings-mode-static .mode-online { color:#FFEA00; text-align:right; }
 #settings-mode-static .mode-switch { width:clamp(104px,22%,150px); height:58px; flex:0 0 auto; border-radius:32px; border:5px solid #78909C; background:#B0BEC5; box-shadow:inset 0 2px 5px rgba(0,0,0,.2); position:relative; }
 #settings-mode-static .mode-switch span { position:absolute; width:42px; height:42px; left:3px; top:3px; border-radius:50%; background:#FFF; box-shadow:0 1px 5px rgba(0,0,0,.25); }
 #settings-youtube { display:block; width:100%; height:clamp(58px,9vh,86px); padding:0; border:0; background:transparent; cursor:pointer; overflow:hidden; }
@@ -458,7 +458,7 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   <div class="modal-box">
     <div class="m-hdr"><div style="width:36px"></div><div class="m-title">НАСТРОЙКИ</div><button class="m-close" onclick="closeModal('modal-settings')">✕</button></div>
     <button class="m-btn" style="background:#6A1B9A" onclick="closeModal('modal-settings');if(typeof openRulesAny==='function')openRulesAny();">ПОСМОТРЕТЬ ПРАВИЛА</button>
-    <div id="settings-mode-static" aria-hidden="true"><span class="mode-label mode-offline">ОФЛАЙН</span><div class="mode-switch"><span></span></div><span class="mode-label mode-online">ОНЛАЙН</span></div>
+    <div id="settings-mode-static" aria-hidden="true"><span class="mode-label mode-online">ОНЛАЙН</span><div class="mode-switch"><span></span></div><span class="mode-label mode-offline">ОФЛАЙН</span></div>
     <div class="t-row"><div id="lbl-light" class="t-lbl left">СВЕТЛАЯ ТЕМА</div><div id="sw-theme" class="t-sw" onclick="toggleThemeSetting()"><div class="t-knob"></div></div><div id="lbl-dark" class="t-lbl right">ТЁМНАЯ ТЕМА</div></div>
     <div class="t-row"><div id="lbl-land" class="t-lbl left">ГОРИЗОНТАЛЬНАЯ</div><div id="sw-orient" class="t-sw" onclick="toggleOrientSetting()"><div class="t-knob"></div></div><div id="lbl-port" class="t-lbl right">ВЕРТИКАЛЬНАЯ</div></div>
     <div class="t-row"><div id="lbl-man" class="t-lbl left">РУЧНОЙ ПЕРЕХОД</div><div id="sw-step" class="t-sw" onclick="toggleStepSetting()"><div class="t-knob"></div></div><div id="lbl-auto" class="t-lbl right">АВТОПЕРЕХОД</div></div>
@@ -1013,7 +1013,7 @@ function openLeaders() {
   for (let i=0;i<10;i++) {
     const it=items[i], row=document.createElement("div"); row.className="slot-item"+(it?" filled":"");
     row.innerHTML=`<span>${md[i]||(i+1)+". "}</span><button class="slot-name">${it?it.title:"-ПУСТО-"}</button>`+(it?`<button class="slot-del">✕</button>`:"");
-    if (it) { row.querySelector(".slot-name").onclick=()=>{ closeModal("modal-leaders"); closeModal("modal-settings"); enterLeaderView(it); }; row.querySelector(".slot-del").onclick=()=>{ items.splice(i,1); setLeaders(items); openLeaders(); }; }
+    if (it) { row.querySelector(".slot-name").onclick=()=>{ window.__leaderOpeningRecord=true; closeModal("modal-leaders"); window.__leaderOpeningRecord=false; closeModal("modal-settings"); enterLeaderView(it); }; row.querySelector(".slot-del").onclick=()=>{ items.splice(i,1); setLeaders(items); openLeaders(); }; }
     box.appendChild(row);
   }
   openModal("modal-leaders");
@@ -1533,5 +1533,32 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
 #settings-youtube { display:block !important; width:100% !important; height:auto !important; aspect-ratio:2135 / 736 !important; min-height:0 !important; max-height:none !important; padding:0 !important; border:0 !important; background:transparent !important; overflow:visible !important; flex:0 0 auto !important; }
 #settings-youtube img { display:block !important; width:100% !important; height:auto !important; aspect-ratio:2135 / 736 !important; object-fit:contain !important; background:transparent !important; }
 </style>
+
+<script id="v160-settings-leader-return">
+(function(){
+  let restoreSettingsAfterLeaders = false;
+  const originalOpenLeaders = window.openLeaders;
+  const originalCloseModal = window.closeModal;
+  const originalOpenModal = window.openModal;
+  if (typeof originalOpenLeaders === "function" && typeof originalCloseModal === "function") {
+    window.openLeaders = function(){
+      const settings = document.getElementById("modal-settings");
+      if (settings && settings.style.display === "flex") {
+        restoreSettingsAfterLeaders = true;
+        originalCloseModal("modal-settings");
+      }
+      return originalOpenLeaders.apply(this, arguments);
+    };
+    window.closeModal = function(id){
+      const result = originalCloseModal.apply(this, arguments);
+      if (id === "modal-leaders" && restoreSettingsAfterLeaders && !window.__leaderOpeningRecord) {
+        restoreSettingsAfterLeaders = false;
+        if (typeof originalOpenModal === "function") originalOpenModal("modal-settings");
+      }
+      return result;
+    };
+  }
+})();
+</script>
 </body>
 </html>
