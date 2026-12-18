@@ -4,9 +4,9 @@
   try{UID=localStorage.getItem("pk_uid")||"";MY_NAME=(localStorage.getItem("pk_myname")||"").slice(0,7);savedNick=(localStorage.getItem("pk_nick")||MY_NAME||"").slice(0,7);}catch(e){}
   if(!UID){UID="u_"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pk_uid",UID);}catch(e){}}
   let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,fieldVisible=true,pendingWrite=Promise.resolve();
-  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:true,sumAnyHand:false,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
+  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:true,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
   async function getR(){
-    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));s.diceOwner=Number.isInteger(d.diceOwner)?d.diceOwner:null;s.sumAnyHand=Boolean(d.sumAnyHand);
+    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));s.diceOwner=Number.isInteger(d.diceOwner)?d.diceOwner:null;
 trackHb(s);
 let kicked=false;
 for(let k=3;k>=0;k--){
@@ -27,7 +27,7 @@ for(let j=0;j<4;j++){if(!s.seats[j])s.players[j]="ИГРОК-"+(j+1);}
 if(kicked&&!lock)await putR(s).catch(()=>{});
 return s;}catch(e){return null;}
   }
-  async function putR(s){lock=true;s.ts=Date.now();st=s;hash=JSON.stringify({g:s.grid,p:s.players,s:s.seats,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig,sa:s.sumAnyHand});try{await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});}finally{setTimeout(()=>{lock=false;},240);}}
+  async function putR(s){lock=true;s.ts=Date.now();st=s;hash=JSON.stringify({g:s.grid,p:s.players,s:s.seats,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig});try{await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});}finally{setTimeout(()=>{lock=false;},240);}}
   const seenHb={};
   function trackHb(s){if(!s||!Array.isArray(s.seats))return;const now=Date.now();for(let i=0;i<4;i++){const st0=s.seats[i];if(!st0||!st0.uid)continue;const hv=Number(st0.hb||0),rec=seenHb[st0.uid];if(!rec||rec.hb!==hv||st0.away===false&&!rec){seenHb[st0.uid]={hb:hv,ts:now};}else if(st0.away){rec.ts=Math.min(rec.ts,now-25000);}}}
   const isAway=(seat,idx)=>{if(!seat||!seat.uid)return false;if(st&&typeof idx==="number"&&st.turn===idx&&st.rc>0)return false;if(seat.away===true)return true;const rec=seenHb[seat.uid];if(!rec){seenHb[seat.uid]={hb:Number(seat.hb||0),ts:Date.now()};return false;}return (Date.now()-rec.ts)>22000;};
@@ -45,7 +45,7 @@ return s;}catch(e){return null;}
     else if(row===11&&uniq==="1,2,3,4,5")res.add(15*m);
     else if(row===12&&uniq==="2,3,4,5,6")res.add(20*m);
     else if(row===13&&vals[0]===5)res.add((50+sum)*m);
-    else if(row===14){const anyH=st?Boolean(st.sumAnyHand):(typeof getCfg==="function"&&getCfg().sumAnyHand===true);if(rn===1)res.add(sum*2);else if(anyH)res.add(sum);}
+    else if(row===14){if(rn===1)res.add(sum*2);else if(typeof getCfg==="function"&&getCfg().sumAnyHand===true)res.add(sum);}
     else if(row===15&&typeof col==="number"&&col>=0&&typeof grid!=="undefined"){
       let all15=true;for(let rr=0;rr<15;rr++){if(!(grid[rr]&&String(grid[rr][col]||"").trim()!=="")){all15=false;break;}}
       if(all15){for(let gr=6;gr<=13;gr++){if(String(grid[gr][col]||"").trim()==="0"){okDice(gr,dice,rn,col).forEach(v=>{if(v>0)res.add(v);});}}}
@@ -183,42 +183,8 @@ function dieSVG(v,frz,foreign){
     const r2=document.createElement("div");r2.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;";r2.append(btns[2],btns[3]);
     gr.append(r1,mid,r2);
   }
-  function hasAnyCellFilled(s){
-    const g=(s&&Array.isArray(s.grid))?s.grid:(typeof grid!=="undefined"?grid:null);
-    if(!g)return false;
-    for(let r=0;r<16;r++)for(let c=0;c<12;c++)if(String(g[r]?.[c]||"").trim()!=="")return true;
-    return false;
-  }
-  function syncSumToggle(s){
-    const val=Boolean(s&&s.sumAnyHand);
-    if(typeof getCfg==="function"&&typeof setCfg==="function"&&Boolean(getCfg().sumAnyHand)!==val){
-      setCfg({sumAnyHand:val});
-      if(typeof syncSettingsUI==="function")try{syncSettingsUI();}catch(e){}
-    }
-    const sw=document.getElementById("sw-sum-hand"),ly=document.getElementById("lbl-sum-yes"),ln=document.getElementById("lbl-sum-no");
-    const locked=hasAnyCellFilled(s);
-    if(sw){
-      sw.classList.toggle("on",val);
-      sw.style.opacity=locked?"0.45":"1";
-      sw.style.pointerEvents=locked?"none":"auto";
-      if(!sw._onlSumHook){
-        sw.addEventListener("click",async ev=>{
-          const cur=await getR()||st||defSt();
-          if(hasAnyCellFilled(cur)){ev.stopImmediatePropagation();syncSumToggle(cur);alert("Нельзя менять правило после начала записи очков!");return;}
-          cur.sumAnyHand=!Boolean(cur.sumAnyHand);
-          if(typeof setCfg==="function")setCfg({sumAnyHand:cur.sumAnyHand});
-          syncSumToggle(cur);
-          await putR(cur);
-        },true);
-        sw._onlSumHook=true;
-      }
-    }
-    if(ly)ly.classList.toggle("act",!val);
-    if(ln)ln.classList.toggle("act",val);
-  }
-
   function mountSw(){
-    mountExitLeave();lockNames();syncSumToggle(st);const sh=document.getElementById("splash-hint");if(sh&&sh.innerHTML.includes("ВХОДА В ИГРУ"))sh.innerHTML=sh.innerHTML.replace("ВХОДА В ИГРУ","ВХОДА В ОНЛАЙН");
+    mountExitLeave();lockNames();const sh=document.getElementById("splash-hint");if(sh&&sh.innerHTML.includes("ВХОДА В ИГРУ"))sh.innerHTML=sh.innerHTML.replace("ВХОДА В ИГРУ","ВХОДА В ОНЛАЙН");
     const box=document.querySelector("#modal-settings .modal-box"),btn=box?.querySelector("button[onclick*='openLeaders']");if(!box||!btn||document.getElementById("sw-onl-dice"))return;
     if(st&&!st.dig)st.dig=true;
   }
@@ -359,7 +325,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
         else{el.style.removeProperty("background");el.style.removeProperty("color");}
       }
     });
-    const sw=document.getElementById("sw-onl-dice"),lr=document.getElementById("lbl-dice-real"),ld=document.getElementById("lbl-dice-dig");if(sw)sw.classList.toggle("on",Boolean(s.dig));if(lr)lr.classList.toggle("act",!s.dig);if(ld)ld.classList.toggle("act",Boolean(s.dig));syncSumToggle(s);dock();
+    const sw=document.getElementById("sw-onl-dice"),lr=document.getElementById("lbl-dice-real"),ld=document.getElementById("lbl-dice-dig");if(sw)sw.classList.toggle("on",Boolean(s.dig));if(lr)lr.classList.toggle("act",!s.dig);if(ld)ld.classList.toggle("act",Boolean(s.dig));dock();
   }
   const pushNow=()=>{if(st&&slot>=0&&slot<=3){st.grid=grid.map(w=>w.slice());st.players=players.slice();if(st.seats[slot])st.seats[slot].ping=Date.now();pendingWrite=putR(st).catch(()=>{});}};
   const sendAway=aw=>{if(!st||slot<0||slot>3||!st.seats[slot])return;st.seats[slot].away=aw;st.seats[slot].ping=Date.now();fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(st),keepalive:true}).catch(()=>{});};
@@ -451,7 +417,6 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
     },true);
   }
 if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=function(){_ob.apply(this,arguments);renderLocalVisibility();};buildUI._onlSync=true;}
-  if(typeof openSettings==="function"&&!openSettings._onlSum){const _os=openSettings;openSettings=function(){_os.apply(this,arguments);getR().then(s=>{if(s){st=s;syncSumToggle(s);}}).catch(()=>{});};openSettings._onlSum=true;}
   installLocalButton();
   let lostSince=Number(localStorage.getItem("pk_lost_ts")||0)||0;
   function updLostBanner(ms){
