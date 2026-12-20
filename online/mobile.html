@@ -531,54 +531,6 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   box-shadow: 0 0 12px rgba(255, 213, 79, 0.9) !important;
 }
 </style>
-
-<style id="kloo-v167-identical-mode-toggle">
-/* Both online/offline mode selectors use the exact native .t-sw dimensions.
-   78x36 content box + 2px border = 82x40 outer size; knob 26x26. */
-#app-mode-toggle .mode-switch {
-  position: relative !important;
-  display: block !important;
-  flex: 0 0 78px !important;
-  width: 78px !important;
-  height: 36px !important;
-  box-sizing: content-box !important;
-  border: 2px solid #78909C !important;
-  border-radius: 18px !important;
-  background: #B0BEC5 !important;
-  flex-shrink: 0 !important;
-  transition: background .15s ease, border-color .15s ease !important;
-}
-#app-mode-toggle .mode-switch::after {
-  content: '' !important;
-  position: absolute !important;
-  width: 26px !important;
-  height: 26px !important;
-  left: 3px !important;
-  top: 3px !important;
-  border-radius: 50% !important;
-  background: #FFF !important;
-  box-shadow: 0 1px 5px rgba(0,0,0,.25) !important;
-  transition: left .15s ease, background .15s ease !important;
-}
-#app-mode-toggle.is-online .mode-switch {
-  background: #5C4B99 !important;
-  border-color: #FFEA00 !important;
-}
-#app-mode-toggle.is-online .mode-switch::after {
-  left: 45px !important;
-  background: #FFEA00 !important;
-}
-#app-mode-toggle.is-offline .mode-switch {
-  background: #B0BEC5 !important;
-  border-color: #78909C !important;
-}
-#app-mode-toggle.is-offline .mode-switch::after {
-  left: 3px !important;
-  background: #FFF !important;
-}
-#app-mode-toggle .mode-side { transition: color .15s ease !important; }
-#app-mode-toggle .mode-side.active { color: #FFEA00 !important; }
-</style>
 </head>
 <body>
 <div id="root">
