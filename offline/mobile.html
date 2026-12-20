@@ -474,8 +474,6 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   window.addEventListener("pagehide", window.__killIntroNow);
 })();
 </script>
-
-
 </head>
 <body>
 <div id="root">
@@ -618,7 +616,20 @@ function updateSplashUI() {
 function toggleSplashMute(e) { e.stopPropagation(); const c = setCfg({muted: !getCfg().muted}); updateSplashUI(); if (c.muted) stopMusic(); else playFadeMusic("intro.mp3"); }
 function openYouTube(e) { e.stopPropagation(); stopMusic(); const u = "https" + String.fromCharCode(58,47,47) + "youtube.com" + String.fromCharCode(47,64) + "AlexKloo" + String.fromCharCode(47) + "playlists"; if (window.Android && Android.openUrl) Android.openUrl(u); else window.open(u, "_blank"); setTimeout(() => { if (window.Android && Android.exitApp) Android.exitApp(); }, 350); }
 
-async function switchAppMode(e){if(e)e.stopPropagation();if(!navigator.onLine){alert('ВКЛЮЧИ ИНТЕРНЕТ');return;}try{const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),5000);const response=await fetch('https://poker-kloo-online-default-rtdb.europe-west1.firebasedatabase.app/.json',{method:'GET',cache:'no-store',signal:controller.signal});clearTimeout(timer);if(!response.ok)throw new Error('network');location.href='../online/mobile.html?from=offline';}catch(err){alert('ВКЛЮЧИ ИНТЕРНЕТ');}}
+async function switchAppMode(e){
+  if(e)e.stopPropagation();
+  if(!navigator.onLine){alert('ВКЛЮЧИ ИНТЕРНЕТ');return;}
+  try{
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),5000);
+    const response=await fetch('https://poker-kloo-online-default-rtdb.europe-west1.firebasedatabase.app/.json',{method:'GET',cache:'no-store',signal:controller.signal});
+    clearTimeout(timer);
+    if(!response.ok)throw new Error('network');
+    const row=e?.currentTarget || document.getElementById('app-mode-toggle');
+    if(row){row.classList.remove('is-offline');row.classList.add('is-online');const labels=row.querySelectorAll('.mode-side');labels[0]?.classList.remove('active');labels[1]?.classList.add('active');row.setAttribute('aria-pressed','true');}
+    setTimeout(()=>{location.href='../online/mobile.html?from=offline';},180);
+  }catch(err){alert('ВКЛЮЧИ ИНТЕРНЕТ');}
+}
 function openYouTubeFromSettings(e){if(e)e.stopPropagation();const u='https://youtube.com/@AlexKloo/playlists';if(window.Android&&Android.openUrl){Android.openUrl(u);}else{window.open(u,'_blank','noopener');}}
 function onSplashClick(e) { if (!e.target.closest(".sp-btn") && e.target.id !== "sp-yt") closeSplash(); }
 function closeSplash() { splashVisible = false; stopMusic(); document.getElementById("splash").style.display = "none"; if (window.Android && Android.setOrient) Android.setOrient(getCfg().orient); setTimeout(fitStage, 150); }
@@ -1966,60 +1977,13 @@ html, body, #root, #stage { height: 100dvh !important; max-height: 100dvh !impor
   }
 }
 
-/* === Геометрия настроек: единый тумблер и пропорции золотой кнопки === */
-#app-mode-toggle .mode-switch,
-#settings-mode-static .mode-switch {
-  position: relative !important;
-  flex: 0 0 78px !important;
-  width: 78px !important;
-  height: 36px !important;
-  box-sizing: content-box !important;
-  border-radius: 18px !important;
-  border: 2px solid #78909C !important;
-  background: #B0BEC5 !important;
-  box-shadow: none !important;
-}
-#app-mode-toggle .mode-switch::after {
-  content: "" !important;
-  position: absolute !important;
-  width: 26px !important;
-  height: 26px !important;
-  left: 3px !important;
-  top: 3px !important;
-  border-radius: 50% !important;
-  background: #FFF !important;
-  box-shadow: 0 1px 5px rgba(0,0,0,.25) !important;
-  transition: left .15s, background .15s !important;
-}
-#app-mode-toggle.is-online .mode-switch {
-  background: #5C4B99 !important;
-  border-color: #FFEA00 !important;
-}
-#app-mode-toggle.is-online .mode-switch::after {
-  left: 45px !important;
-  background: #FFEA00 !important;
-}
-#settings-mode-static .mode-switch span {
-  position: absolute !important;
-  width: 26px !important;
-  height: 26px !important;
-  left: 3px !important;
-  top: 3px !important;
-  border-radius: 50% !important;
-  background: #FFF !important;
-  box-shadow: 0 1px 5px rgba(0,0,0,.25) !important;
-}
-#settings-youtube {
-  height: clamp(58px, 9vh, 86px) !important;
-  overflow: hidden !important;
-}
-#settings-youtube img {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: contain !important;
-  object-position: center !important;
-}
-
+/* v161: app-mode switch matches the animated in-game toggle */
+#app-mode-toggle { box-sizing:border-box !important; }
+#app-mode-toggle .mode-switch { position:relative !important; display:block !important; flex:0 0 82px !important; width:82px !important; height:40px !important; box-sizing:border-box !important; border-radius:18px !important; border:2px solid #78909C !important; background:#B0BEC5 !important; transition:background .15s ease,border-color .15s ease !important; }
+#app-mode-toggle .mode-switch:after { content:'' !important; position:absolute !important; width:26px !important; height:26px !important; left:3px !important; top:3px !important; border-radius:50% !important; background:#FFF !important; box-shadow:0 1px 5px rgba(0,0,0,.25) !important; transition:left .15s ease,background .15s ease !important; }
+#app-mode-toggle.is-online .mode-switch { background:#5C4B99 !important; border-color:#FFEA00 !important; }
+#app-mode-toggle.is-online .mode-switch:after { left:49px !important; background:#FFEA00 !important; }
+#app-mode-toggle .mode-side { transition:color .15s ease !important; }
 </style>
 <script id="v31-js">
 (function() {
