@@ -528,6 +528,22 @@ html, body {
   window.addEventListener("pagehide", window.__killIntroNow);
 })();
 </script>
+<style id="kloo-v162-offline-toggle">
+/* v162: offline state mirrors online toggle styling, with knob on the left */
+#app-mode-toggle.is-offline .mode-switch {
+  background:#5C4B99 !important;
+  border-color:#FFEA00 !important;
+  transition:background .15s ease,border-color .15s ease !important;
+}
+#app-mode-toggle.is-offline .mode-switch:after {
+  left:3px !important;
+  background:#FFEA00 !important;
+  transition:left .15s ease,background .15s ease !important;
+}
+#app-mode-toggle.is-offline .mode-side:first-child { color:#FFEA00 !important; }
+#app-mode-toggle.is-offline .mode-side:last-child { color:#78909C !important; }
+#app-mode-toggle .mode-side { transition:color .15s ease !important; }
+</style>
 </head>
 <body>
 <div id="root">
