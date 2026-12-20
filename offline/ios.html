@@ -2476,20 +2476,51 @@ html:not(.ios-standalone) #splash-hint {
 </style>
 <script>if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));</script>
 
-<style id="v164-offline-visual-fix">
-/* Геометрия переключателя: соответствует штатному .t-sw */
-#app-mode-toggle .mode-switch{position:relative!important;flex:0 0 82px!important;width:78px!important;height:36px!important;box-sizing:content-box!important;border-radius:18px!important;border:2px solid #78909C!important;background:#B0BEC5!important;flex-shrink:0!important;transition:background .15s ease,border-color .15s ease!important}
-#app-mode-toggle .mode-switch:after{content:''!important;position:absolute!important;width:26px!important;height:26px!important;left:3px!important;top:3px!important;border-radius:50%!important;background:#FFF!important;box-shadow:0 1px 5px rgba(0,0,0,.25)!important;transition:left .15s ease,background .15s ease!important}
-#app-mode-toggle.is-online .mode-switch{background:#5C4B99!important;border-color:#FFEA00!important}
-#app-mode-toggle.is-online .mode-switch:after{left:45px!important;background:#FFEA00!important}
-#app-mode-toggle.is-offline .mode-switch{background:#B0BEC5!important;border-color:#78909C!important}
-#app-mode-toggle.is-offline .mode-switch:after{left:3px!important;background:#FFF!important}
+<style id="v165-toggle-size-fix">
+/* Оба переключателя имеют одну геометрию: 78×36 px вместе с рамкой */
+#app-mode-toggle .mode-switch{
+  position:relative!important;
+  display:block!important;
+  flex:0 0 78px!important;
+  width:78px!important;
+  height:36px!important;
+  box-sizing:border-box!important;
+  border-radius:18px!important;
+  border:2px solid #78909C!important;
+  background:#B0BEC5!important;
+  flex-shrink:0!important;
+  transition:background .15s ease,border-color .15s ease!important;
+}
+#app-mode-toggle .mode-switch:after{
+  content:''!important;
+  position:absolute!important;
+  width:26px!important;
+  height:26px!important;
+  left:3px!important;
+  top:3px!important;
+  border-radius:50%!important;
+  background:#FFF!important;
+  box-shadow:0 1px 5px rgba(0,0,0,.25)!important;
+  transition:left .15s ease,background .15s ease!important;
+}
+#app-mode-toggle.is-online .mode-switch{
+  background:#5C4B99!important;
+  border-color:#FFEA00!important;
+}
+#app-mode-toggle.is-online .mode-switch:after{
+  left:45px!important;
+  background:#FFEA00!important;
+}
+#app-mode-toggle.is-offline .mode-switch{
+  background:#B0BEC5!important;
+  border-color:#78909C!important;
+}
+#app-mode-toggle.is-offline .mode-switch:after{
+  left:3px!important;
+  background:#FFF!important;
+}
 #app-mode-toggle .mode-side{transition:color .15s ease!important}
 #app-mode-toggle .mode-side.active{color:#FFEA00!important}
-
-/* Не растягивать исходную золотую кнопку YouTube */
-#settings-youtube{display:block!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:2135/736!important;padding:0!important;border:0!important;background:transparent!important;overflow:visible!important}
-#settings-youtube img{display:block!important;width:100%!important;height:auto!important;max-width:100%!important;object-fit:contain!important;object-position:center!important}
 </style>
 
 </body>
