@@ -439,6 +439,8 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   box-shadow: 0 0 12px rgba(255, 213, 79, 0.9) !important;
 }
 </style>
+
+
 </head>
 <body>
 <div id="root">
@@ -1532,6 +1534,61 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
 /* The author button keeps the artwork's original 2135:736 proportions on every screen. */
 #settings-youtube { display:block !important; width:100% !important; height:auto !important; aspect-ratio:2135 / 736 !important; min-height:0 !important; max-height:none !important; padding:0 !important; border:0 !important; background:transparent !important; overflow:visible !important; flex:0 0 auto !important; }
 #settings-youtube img { display:block !important; width:100% !important; height:auto !important; aspect-ratio:2135 / 736 !important; object-fit:contain !important; background:transparent !important; }
+
+/* === Геометрия настроек: единый тумблер и пропорции золотой кнопки === */
+#app-mode-toggle .mode-switch,
+#settings-mode-static .mode-switch {
+  position: relative !important;
+  flex: 0 0 78px !important;
+  width: 78px !important;
+  height: 36px !important;
+  box-sizing: content-box !important;
+  border-radius: 18px !important;
+  border: 2px solid #78909C !important;
+  background: #B0BEC5 !important;
+  box-shadow: none !important;
+}
+#app-mode-toggle .mode-switch::after {
+  content: "" !important;
+  position: absolute !important;
+  width: 26px !important;
+  height: 26px !important;
+  left: 3px !important;
+  top: 3px !important;
+  border-radius: 50% !important;
+  background: #FFF !important;
+  box-shadow: 0 1px 5px rgba(0,0,0,.25) !important;
+  transition: left .15s, background .15s !important;
+}
+#app-mode-toggle.is-online .mode-switch {
+  background: #5C4B99 !important;
+  border-color: #FFEA00 !important;
+}
+#app-mode-toggle.is-online .mode-switch::after {
+  left: 45px !important;
+  background: #FFEA00 !important;
+}
+#settings-mode-static .mode-switch span {
+  position: absolute !important;
+  width: 26px !important;
+  height: 26px !important;
+  left: 3px !important;
+  top: 3px !important;
+  border-radius: 50% !important;
+  background: #FFF !important;
+  box-shadow: 0 1px 5px rgba(0,0,0,.25) !important;
+}
+#settings-youtube {
+  height: clamp(58px, 9vh, 86px) !important;
+  overflow: hidden !important;
+}
+#settings-youtube img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
+
 </style>
 
 <script id="v160-settings-leader-return">
