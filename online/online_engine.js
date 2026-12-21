@@ -264,7 +264,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
     });
     document.querySelectorAll('img[src*="btn_dice3"]').forEach(img=>{
       img.removeAttribute("onclick");
-      if(st.dig){const canR=myT&&!rolling&&st.rc<3;img.style.opacity=canR?"1":"0.4";img.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();roll4s();};}
+      if(st.dig){const chanceChosen=(selR===15&&selC>=0&&Math.floor(selC/3)===slot)||(edCell?.r===15&&edCell?.c>=0&&Math.floor(edCell.c/3)===slot);const canR=myT&&!rolling&&st.rc<3&&!(chanceChosen&&st.rc>=1);img.style.opacity=canR?"1":"0.4";img.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();roll4s();};}
       else{img.style.opacity="1";img.onclick=typeof toggleRules==="function"?toggleRules:null;}
     });
     if(!fieldVisible){d.style.display="none";if(!isP&&lp)lp.style.display="none";if(isP&&pk)pk.style.display="none";return;}
@@ -295,7 +295,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
   }
 
   async function roll4s(){
-    if(!st||slot!==st.turn||rolling||st.rc>=3)return;
+    const chanceChosen=(selR===15&&selC>=0&&Math.floor(selC/3)===slot)||(edCell?.r===15&&edCell?.c>=0&&Math.floor(edCell.c/3)===slot);if(!st||slot!==st.turn||rolling||st.rc>=3||(chanceChosen&&st.rc>=1))return;
     window.landKbdOpen=false;if(typeof portKbdVis!=="undefined")portKbdVis=false;fieldVisible=true;renderLocalVisibility();rolling=true;
     const sp=[0,1,2,3,4].map(()=>0.55+Math.random()*1.15);let fin=null;
     try{
