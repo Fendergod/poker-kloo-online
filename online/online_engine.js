@@ -264,7 +264,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
     });
     document.querySelectorAll('img[src*="btn_dice3"]').forEach(img=>{
       img.removeAttribute("onclick");
-      if(st.dig){const chanceChosen=(selR===15&&selC>=0&&Math.floor(selC/3)===slot)||(edCell?.r===15&&edCell?.c>=0&&Math.floor(edCell.c/3)===slot);const canR=myT&&!rolling&&st.rc<3&&!(chanceChosen&&st.rc>=1);img.style.opacity=canR?"1":"0.4";img.style.pointerEvents=canR?"auto":"none";img.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();roll4s();};}
+      if(st.dig){const chanceChosen=(selR===15)||(edCell?.r===15);const canR=myT&&!rolling&&st.rc<3&&!(chanceChosen&&st.rc>=1);img.style.opacity=canR?"1":"0.4";img.style.pointerEvents=canR?"auto":"none";img.onclick=e=>{e.preventDefault();e.stopImmediatePropagation();roll4s();};}
       else{img.style.opacity="1";img.onclick=typeof toggleRules==="function"?toggleRules:null;}
     });
     if(!fieldVisible){d.style.display="none";if(!isP&&lp)lp.style.display="none";if(isP&&pk)pk.style.display="none";return;}
@@ -295,12 +295,12 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
   }
 
   async function roll4s(){
-    const chanceChosen=(selR===15&&selC>=0&&Math.floor(selC/3)===slot)||(edCell?.r===15&&edCell?.c>=0&&Math.floor(edCell.c/3)===slot);if(!st||slot!==st.turn||rolling||st.rc>=3||(chanceChosen&&st.rc>=1))return;
+    const chanceChosen=(selR===15)||(edCell?.r===15);if(!st||slot!==st.turn||rolling||st.rc>=3||(chanceChosen&&st.rc>=1))return;
     window.landKbdOpen=false;if(typeof portKbdVis!=="undefined")portKbdVis=false;fieldVisible=true;renderLocalVisibility();rolling=true;
     const sp=[0,1,2,3,4].map(()=>0.55+Math.random()*1.15);let fin=null;
     try{
       const tx=await mutateRoom(raw=>{
-        if(raw.turn!==slot||raw.seats?.[slot]?.uid!==UID||Number(raw.rc||0)>=3||Number(raw.rEnd||0)>Date.now())return false;
+        if(raw.turn!==slot||raw.seats?.[slot]?.uid!==UID||Number(raw.rc||0)>=3||(chanceChosen&&Number(raw.rc||0)>=1)||Number(raw.rEnd||0)>Date.now())return false;
         const nr=Number(raw.rc||0)+1;fin=Array.from({length:5},(_,i)=>(raw.frz?.[i]&&nr>1)?Number(raw.dice?.[i]||1):((crypto.getRandomValues(new Uint32Array(1))[0]%6)+1));
         if(nr===1)raw.firstDice=[...fin];
         raw.rc=nr;raw.dice=fin;raw.diceOwner=slot;raw.spd=sp;
@@ -317,7 +317,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
     const ends=[];
     for(let i=0;i<5;i++){
       if(st.frz[i]&&st.rc>1){ends[i]=now;continue;}
-      const stop=Number(startedAt||now)+Math.round(total*(0.68+0.32*((Number(sp?.[i])||1)/1.7)));ends[i]=stop;
+      const stop=Number(startedAt||now)+total;ends[i]=stop;
       if(stop<=now){st.dice[i]=fin[i];continue;}
       st.dice[i]=Math.floor(Math.random()*6)+1;
       const firstEl=document.querySelector(`.onl-die[data-i="${i}"]`);if(firstEl)firstEl.innerHTML=dieSVG(st.dice[i],false);
