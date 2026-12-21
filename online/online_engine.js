@@ -577,7 +577,8 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     const incomingRollSeq=Number(s.rollSeq)||0;
     const isNewRoll=lastSeenRollSeq===null ? Boolean(incomingRollSeq&&Number(s.rollStartedAt)&&Date.now()-Number(s.rollStartedAt)<4000) : incomingRollSeq!==lastSeenRollSeq;
     if(incomingRollSeq)lastSeenRollSeq=incomingRollSeq;
-    st=s;\n    const vs=await ensureTurnVote(s);if(vs){st=Object.assign(defSt(),vs);s=st;}updateTurnVoteUI(s);
+    st=s;
+    const vs=await ensureTurnVote(s);if(vs){st=Object.assign(defSt(),vs);s=st;}updateTurnVoteUI(s);
     
     if(Math.random()<0.12)cleanupExpiredSeats();
     if(isNewRoll&&!rolling){
