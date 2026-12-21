@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111827">
+<title>Poker KLOO — 3D Dice Test 1</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111827;color:#f8fafc;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+  body{display:flex;flex-direction:column;min-height:100dvh}
+  header{padding:18px 18px 8px;text-align:center;z-index:2}
+  h1{font-size:clamp(20px,4vw,28px);margin:0 0 5px;font-weight:750}
+  #status{font-size:14px;color:#cbd5e1;min-height:22px}
+  #stage{position:relative;flex:1;min-height:280px;width:100%;touch-action:pan-y}
+  #stage canvas{display:block;width:100%;height:100%}
+  footer{padding:14px 18px max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px;z-index:2}
+  button{border:0;border-radius:14px;padding:14px 28px;background:#f8fafc;color:#111827;font-weight:750;font-size:17px;min-width:210px;box-shadow:0 5px 20px #0005;cursor:pointer}
+  button:disabled{opacity:.55;cursor:default}
+  .hint{text-align:center;color:#94a3b8;font-size:12px;padding:0 16px 10px}
+  #error{color:#fca5a5;padding:20px;text-align:center;display:none}
+</style>
+</head>
+<body>
+<header><h1>3D-кубики · тест 1</h1><div id="status">Пять объёмных кубиков. Нажми «Бросить кубики».</div></header>
+<div id="stage"></div>
+<div id="error"></div>
+<div class="hint">Тестовая среда. Результаты случайные и не связаны с игровой логикой Poker KLOO.</div>
+<footer><button id="roll">Бросить кубики</button></footer>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { RoundedBoxGeometry } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+const stage=document.getElementById('stage');
+const statusEl=document.getElementById('status');
+const rollButton=document.getElementById('roll');
+const errorEl=document.getElementById('error');
+try {
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0x111827);
+  const camera=new THREE.PerspectiveCamera(38,1,.1,100);
+  camera.position.set(0,5.6,10.8);
+  camera.lookAt(0,.35,0);
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.25;
+  stage.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xe5efff,0x263044,2.1));
+  const key=new THREE.DirectionalLight(0xffffff,3.2);
+  key.position.set(-4,8,6);key.castShadow=true;
+  key.shadow.mapSize.set(2048,2048);
+  key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-9;
+  scene.add(key);
+  const fill=new THREE.DirectionalLight(0x9bbcff,1.15);fill.position.set(5,4,-5);scene.add(fill);
+
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x263449,roughness:.92,metalness:.02}));
+  floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
+
+  const pipMat=new THREE.MeshStandardMaterial({color:0x101827,roughness:.38,metalness:.04});
+  const pipGeo=new THREE.SphereGeometry(.078,20,16);
+  const dice=[];
+  const faceDefs=[
+    {value:1,normal:new THREE.Vector3(0,0,1),dots:[[0,0]]},
+    {value:6,normal:new THREE.Vector3(0,0,-1),dots:[[-.22,-.22],[-.22,0],[-.22,.22],[.22,-.22],[.22,0],[.22,.22]]},
+    {value:3,normal:new THREE.Vector3(1,0,0),dots:[[-.22,-.22],[0,0],[.22,.22]]},
+    {value:4,normal:new THREE.Vector3(-1,0,0),dots:[[-.22,-.22],[-.22,.22],[.22,-.22],[.22,.22]]},
+    {value:2,normal:new THREE.Vector3(0,1,0),dots:[[-.22,-.22],[.22,.22]]},
+    {value:5,normal:new THREE.Vector3(0,-1,0),dots:[[-.22,-.22],[-.22,.22],[0,0],[.22,-.22],[.22,.22]]}
+  ];
+  const cubeSize=1.34;
+  const roundedGeo=new RoundedBoxGeometry(cubeSize,cubeSize,cubeSize,5,.105);
+  const diceMat=new THREE.MeshStandardMaterial({color:0xf8fafc,roughness:.28,metalness:.015});
+  const spacing=1.72;
+  for(let i=0;i<5;i++){
+    const root=new THREE.Group();
+    const cube=new THREE.Mesh(roundedGeo,diceMat);
+    cube.castShadow=true;cube.receiveShadow=true;root.add(cube);
+    for(const f of faceDefs){
+      const face=new THREE.Group();
+      face.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.normal);
+      for(const [x,y] of f.dots){
+        const pip=new THREE.Mesh(pipGeo,pipMat);
+        pip.position.set(x,y,cubeSize/2-.012);
+        pip.scale.set(1,1,.55);
+        pip.castShadow=true;
+        face.add(pip);
+      }
+      root.add(face);
+    }
+    root.position.set((i-2)*spacing,1.25,0);
+    root.rotation.set(Math.random()*1.4,Math.random()*2,Math.random()*1.2);
+    scene.add(root);
+    dice.push({root,from:new THREE.Quaternion(),to:new THREE.Quaternion(),startY:1.25,phase:Math.random()*Math.PI*2});
+  }
+
+  function orientationForTop(value){
+    const face=faceDefs.find(f=>f.value===value);
+    const q=new THREE.Quaternion().setFromUnitVectors(face.normal,new THREE.Vector3(0,1,0));
+    const twist=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.random()*Math.PI*2);
+    return twist.multiply(q);
+  }
+  let rolling=false,animation=null,results=[1,1,1,1,1];
+  function resize(){
+    const w=stage.clientWidth,h=stage.clientHeight;
+    if(!w||!h)return;
+    camera.aspect=w/h;camera.position.z=w<600?12.8:10.8;camera.position.y=w<600?6.7:5.6;
+    camera.lookAt(0,.35,0);camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+  }
+  const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+
+  function roll(){
+    if(rolling)return;
+    rolling=true;rollButton.disabled=true;statusEl.textContent='Кубики перекатываются одновременно…';
+    const now=performance.now();
+    const duration=1550;
+    results=dice.map(()=>1+Math.floor(Math.random()*6));
+    for(let i=0;i<dice.length;i++){
+      const d=dice[i];
+      d.from.copy(d.root.quaternion);
+      d.to.copy(orientationForTop(results[i]));
+      d.startY=d.root.position.y;
+      d.spinAxis=new THREE.Vector3(Math.random()-.5,Math.random()-.1,Math.random()-.5).normalize();
+      d.spins=2.2+Math.random()*1.2;
+      d.phase=Math.random()*Math.PI*2;
+    }
+    animation={start:now,duration};
+  }
+  rollButton.addEventListener('click',roll);
+
+  const clock=new THREE.Clock();
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(animation){
+      const t=Math.min(1,(now-animation.start)/animation.duration);
+      const ease=t*t*(3-2*t);
+      for(const d of dice){
+        const q=new THREE.Quaternion().copy(d.from).slerp(d.to,ease);
+        const spin=new THREE.Quaternion().setFromAxisAngle(d.spinAxis,Math.PI*2*d.spins*(1-ease));
+        d.root.quaternion.copy(q).multiply(spin);
+        const bounce=Math.sin(Math.PI*t)*(.72+Math.sin(d.phase)*.08);
+        d.root.position.y=d.startY+bounce;
+        d.root.position.x+=(Math.sin(t*Math.PI*2+d.phase)*.0015);
+      }
+      if(t>=1){
+        for(const d of dice){
+          d.root.quaternion.copy(d.to);
+          d.root.position.y=d.startY;
+        }
+        animation=null;rolling=false;rollButton.disabled=false;
+        statusEl.textContent='Выпало: '+results.join(' · ')+' — все пять остановились одновременно.';
+      }
+    }
+    renderer.render(scene,camera);
+  }
+  requestAnimationFrame(frame);
+} catch(err) {
+  errorEl.style.display='block';
+  errorEl.textContent='Не удалось запустить WebGL: '+(err?.message||err);
+  statusEl.textContent='Ошибка запуска 3D-сцены';
+  rollButton.disabled=true;
+}
+</script>
+</body>
+</html>
