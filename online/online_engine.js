@@ -556,7 +556,7 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     if(Math.random()<0.12)cleanupExpiredSeats();
     const rollStartedAt=Number(s.rollStartedAt)||((Number(s.rEnd)||0)-4000);
     const rollRemaining=4000-(Date.now()-rollStartedAt);
-    if(isNewRoll&&slot!==s.turn&&rollRemaining>0){
+    if(isNewRoll&&!rolling&&rollRemaining>0){
       rolling=true;syncUI(s,true);
       anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);},rollStartedAt);
     }else syncUI(s,false);
