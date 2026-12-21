@@ -4,7 +4,7 @@
   try{UID=localStorage.getItem("pk_uid")||"";MY_NAME=(localStorage.getItem("pk_myname")||"").slice(0,7);savedNick=(localStorage.getItem("pk_nick")||MY_NAME||"").slice(0,7);}catch(e){}
   if(!UID){UID="u_"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pk_uid",UID);}catch(e){}}
   let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,fieldVisible=true,pendingWrite=Promise.resolve(),lastSeenRollSeq=null;
-  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:true,dice:[1,2,3,4,5],firstDice:null,frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
+  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,turnStartedAt:Date.now(),turnVote:null,dig:true,dice:[1,2,3,4,5],firstDice:null,frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
   // All critical room transitions use Firebase ETag compare-and-swap.
   async function mutateRoom(mutator, attempts=8){
     for(let n=0;n<attempts;n++){
@@ -36,7 +36,7 @@
     if(s.edCell&&Number.isInteger(s.edCell.c)){if(Math.floor(s.edCell.c/3)===k)s.edCell=null;else if(Math.floor(s.edCell.c/3)>k)s.edCell.c-=3;}
     for(let i=0;i<4;i++)if(!s.seats[i])s.players[i]="ИГРОК-"+(i+1);
     if(!s.seats.some(Boolean))Object.assign(s,defSt());
-    else if(oldTurn===k){s.turn=nxtT(s,(k+3)%4);s.rc=0;s.firstDice=null;s.frz=[false,false,false,false,false];s.rEnd=0;s.edCell=null;s.turnBaseGrid=s.grid.map(r=>r.slice());}
+    else if(oldTurn===k){s.turn=nxtT(s,(k+3)%4);s.turnStartedAt=Date.now();s.turnVote=null;s.rc=0;s.firstDice=null;s.frz=[false,false,false,false,false];s.rEnd=0;s.edCell=null;s.turnBaseGrid=s.grid.map(r=>r.slice());}
     else if(oldTurn>k)s.turn=oldTurn-1;
   }
   async function getR(){
@@ -152,6 +152,33 @@ function dieSVG(v,frz,foreign){
     const tx=await mutateRoom(raw=>{if(raw.seats?.[idx]?.uid!==expected)return false;removeSeatData(raw,idx);});
     if(!tx.ok)return;
     if(slot>=0&&slot<=3){const old=slot,ni=(tx.state.seats||[]).findIndex(x=>x&&x.uid===UID);if(ni>=0){if(ni<old)shiftLocalColumnsLeft(old-ni);slot=ni;}else{slot=-1;edCell=null;}}
+  }
+
+  function voteOthers(s,t){return (s.seats||[]).map((x,i)=>({i,uid:x?.uid,name:s.players?.[i]||("ИГРОК-"+(i+1))})).filter(x=>x.uid&&x.i!==t);}
+  async function ensureTurnVote(s){
+    if(!s||!Array.isArray(s.seats))return s;const t=Number(s.turn),seat=s.seats[t];if(!seat?.uid||Number(s.rc||0)>0)return s;
+    const start=Number(s.turnStartedAt||0),v=s.turnVote,now=Date.now();if(v&&v.targetUid!==seat.uid)return s;
+    if(!start){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnStartedAt)return false;r.turnStartedAt=Date.now();});return x.state||s;}catch(e){return s;}}
+    if(v?.mode==="cooldown"&&Number(v.until)<=now){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnVote?.mode!=="cooldown"||Number(r.turnVote.until)>Date.now())return false;r.turnVote=null;r.turnStartedAt=Date.now()-300000;});return x.state||s;}catch(e){return s;}}
+    if(!v&&now-start>=300000){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnVote||Date.now()-Number(r.turnStartedAt||0)<300000)return false;r.turnVote={mode:"vote",target:t,targetUid:seat.uid,startedAt:Date.now(),votes:{}};});return x.state||s;}catch(e){return s;}}
+    return s;
+  }
+  async function castTurnVote(choice){
+    if(!st?.turnVote||st.turnVote.mode!=="vote"||!["wait","kick"].includes(choice)||slot<0||slot>3)return;const t=Number(st.turnVote.target),uid=st.turnVote.targetUid;if(slot===t)return;
+    const x=await mutateRoom(r=>{const v=r.turnVote,others=voteOthers(r,t);if(r.turn!==t||r.seats?.[t]?.uid!==uid||Number(r.rc||0)>0||v?.mode!=="vote"||v.targetUid!==uid||!others.some(o=>o.uid===UID))return false;v.votes=v.votes||{};if(v.votes[UID])return false;v.votes[UID]=choice;if(others.every(o=>v.votes[o.uid])){const a=others.map(o=>v.votes[o.uid]);if(a.every(q=>q==="kick"))removeSeatData(r,t);else{v.mode="cooldown";v.until=Date.now()+300000;v.reason=a.every(q=>q==="wait")?"wait":"split";v.votes={};}}});
+    if(x.state){st=Object.assign(defSt(),x.state);syncUI(st,true);}
+  }
+  function updateTurnVoteUI(s){
+    let el=document.getElementById("onl-turn-vote");const v=s?.turnVote,t=Number(v?.target),nm=s?.players?.[t]||("ИГРОК-"+(t+1));
+    if(!v||t<0||t>3||slot===t){if(el)el.remove();return;}
+    if(!el){el=document.createElement("div");el.id="onl-turn-vote";el.style.cssText="position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:14px;";document.body.appendChild(el);}
+    const css="background:#171717;border:2px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:390px;max-height:85vh;overflow:auto;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;";
+    if(v.mode==="cooldown"){const n=Math.max(0,Number(v.until)-Date.now()),mm=String(Math.floor(n/60000)).padStart(2,"0"),ss=String(Math.floor(n%60000/1000)).padStart(2,"0");el.innerHTML='<div style="'+css+'"><b style="color:#FFD54F;">'+nm+' — ОЖИДАНИЕ</b><div style="font-size:52px;font-weight:900;margin:12px;">'+mm+':'+ss+'</div><div>'+(v.reason==="split"?"Мнения разделились. Игрок остаётся.":"Подождать ещё 5 минут.")+'</div></div>';return;}
+    const others=voteOthers(s,t),votes=v.votes||{},mine=slot>=0&&slot<=3?votes[UID]:null;
+    const rows=others.map(o=>{const q=votes[o.uid],label=q==="wait"?"ПОДОЖДАТЬ ЕЩЁ 5 МИН.":q==="kick"?"ВЫГНАТЬ СРАЗУ":"ЕЩЁ НЕ ГОЛОСОВАЛ";return '<div style="display:flex;justify-content:space-between;padding:7px;border-bottom:1px solid #444;font-size:13px;"><b>'+o.name+'</b><span>'+label+'</span></div>';}).join("");
+    const dis=mine?"disabled":"";
+    el.innerHTML='<div style="'+css+'"><div style="font-size:19px;font-weight:900;color:#FFD54F;">Игрок '+nm+' уже 5 минут тупит.</div><div style="margin:14px 0;text-align:left;">'+rows+'</div><div style="margin:8px;">'+(mine?"Ваш голос учтён":"Выберите решение")+'</div><button id="pk-vwait" '+dis+' style="width:100%;padding:12px;margin:4px;background:#292929;color:white;border:1px solid #FFD54F;border-radius:9px;font-weight:900;">Подождать ещё 5 мин.</button><button id="pk-vkick" '+dis+' style="width:100%;padding:12px;margin:4px;background:#321818;color:white;border:1px solid #D44;border-radius:9px;font-weight:900;">Выгнать сразу</button></div>';
+    document.getElementById("pk-vwait").onclick=()=>castTurnVote("wait");document.getElementById("pk-vkick").onclick=()=>castTurnVote("kick");
   }
   async function openLobby(){
     let m=document.getElementById("modal-onl-lobby");
@@ -302,7 +329,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
       const tx=await mutateRoom(raw=>{
         if(raw.turn!==slot||raw.seats?.[slot]?.uid!==UID||Number(raw.rc||0)>=3||Number(raw.rEnd||0)>Date.now())return false;
         const nr=Number(raw.rc||0)+1;fin=Array.from({length:5},(_,i)=>(raw.frz?.[i]&&nr>1)?Number(raw.dice?.[i]||1):((crypto.getRandomValues(new Uint32Array(1))[0]%6)+1));
-        if(nr===1)raw.firstDice=[...fin];
+        if(nr===1){raw.firstDice=[...fin];raw.turnVote=null;}
         raw.rc=nr;raw.dice=fin;raw.diceOwner=slot;raw.spd=sp;
         raw.rollSeq=(Number(raw.rollSeq)||0)+1;raw.rollStartedAt=Date.now();raw.rEnd=raw.rollStartedAt+4000;
       });
@@ -332,7 +359,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
     setTimeout(()=>{timers.forEach(clearInterval);timers=Array();for(let i=0;i<5;i++)st.dice[i]=fin[i];if(cb)cb();},remaining+60);
   }
   const _rst=window.resetGame;
-  if(typeof _rst==="function"){window.resetGame=async function(){if(st){if(slot!==0){alert("Сброс таблицы доступен только Игроку 1!");return;}_rst.apply(this,arguments);edCell=null;lock=true;dock();pendingWrite=mutateRoom(raw=>{if(raw.seats?.[0]?.uid!==UID)return false;raw.grid=grid.map(rw=>[...rw]);raw.turnBaseGrid=raw.grid.map(rw=>[...rw]);raw.turn=0;raw.rc=0;raw.firstDice=null;raw.rEnd=0;raw.frz=[false,false,false,false,false];raw.diceOwner=null;raw.edCell=null;}).then(tx=>{if(tx.ok){st=Object.assign(defSt(),tx.state);syncUI(st,true);}else if(tx.state){st=Object.assign(defSt(),tx.state);syncUI(st,true);}}).catch(()=>{}).finally(()=>{lock=false;});}else{_rst.apply(this,arguments);}};}
+  if(typeof _rst==="function"){window.resetGame=async function(){if(st){if(slot!==0){alert("Сброс таблицы доступен только Игроку 1!");return;}_rst.apply(this,arguments);edCell=null;lock=true;dock();pendingWrite=mutateRoom(raw=>{if(raw.seats?.[0]?.uid!==UID)return false;raw.grid=grid.map(rw=>[...rw]);raw.turnBaseGrid=raw.grid.map(rw=>[...rw]);raw.turn=0;raw.turnStartedAt=Date.now();raw.turnVote=null;raw.rc=0;raw.firstDice=null;raw.rEnd=0;raw.frz=[false,false,false,false,false];raw.diceOwner=null;raw.edCell=null;}).then(tx=>{if(tx.ok){st=Object.assign(defSt(),tx.state);syncUI(st,true);}else if(tx.state){st=Object.assign(defSt(),tx.state);syncUI(st,true);}}).catch(()=>{}).finally(()=>{lock=false;});}else{_rst.apply(this,arguments);}};}
   let passing=false;
   async function passT(){
     if(passing)return;
@@ -356,7 +383,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
       st=Object.assign(defSt(),raw);
       if(st.dig&&edCell){if(edCell.r<0||edCell.r>=16||edCell.c<slot*3||edCell.c>=slot*3+3){latest=raw;break;}const locVal=String(grid?.[edCell.r]?.[edCell.c]??"").trim();if(!locVal||!isAllowedVal(edCell.r,edCell.c,locVal,false)){latest=raw;break;}}
       const next=Object.assign(defSt(),raw);next.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>raw.grid?.[r]?.[c]!=null?String(raw.grid[r][c]):""));
-      if(edCell){next.grid[edCell.r][edCell.c]=String(grid[edCell.r][edCell.c]??"").trim();}next.turn=nxtT(next,slot);next.rc=0;next.firstDice=null;next.frz=Array(5).fill(false);next.rEnd=0;next.edCell=null;next.turnBaseGrid=next.grid.map(rw=>[...rw]);
+      if(edCell){next.grid[edCell.r][edCell.c]=String(grid[edCell.r][edCell.c]??"").trim();}next.turn=nxtT(next,slot);next.turnStartedAt=Date.now();next.turnVote=null;next.rc=0;next.firstDice=null;next.frz=Array(5).fill(false);next.rEnd=0;next.edCell=null;next.turnBaseGrid=next.grid.map(rw=>[...rw]);
       let wr;try{wr=await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":etag||"null_etag"},body:JSON.stringify(next)});}catch(err){passing=false;throw err;}
       if(wr.status===412)continue;
       if(!wr.ok){passing=false;throw new Error("Firebase write failed");}
@@ -550,7 +577,7 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     const incomingRollSeq=Number(s.rollSeq)||0;
     const isNewRoll=lastSeenRollSeq===null ? Boolean(incomingRollSeq&&Number(s.rollStartedAt)&&Date.now()-Number(s.rollStartedAt)<4000) : incomingRollSeq!==lastSeenRollSeq;
     if(incomingRollSeq)lastSeenRollSeq=incomingRollSeq;
-    st=s;
+    st=s;\n    const vs=await ensureTurnVote(s);if(vs){st=Object.assign(defSt(),vs);s=st;}updateTurnVoteUI(s);
     
     if(Math.random()<0.12)cleanupExpiredSeats();
     if(isNewRoll&&!rolling){
