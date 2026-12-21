@@ -550,7 +550,7 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     const isNewRoll=lastSeenRollSeq===null ? Boolean(incomingRollSeq&&Number(s.rollStartedAt)&&Date.now()-Number(s.rollStartedAt)<4000) : incomingRollSeq!==lastSeenRollSeq;
     if(incomingRollSeq)lastSeenRollSeq=incomingRollSeq;
     st=s;
-    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-lastUserActivity<300000&&Date.now()-Number(s.seats[slot].lastSeen||s.seats[slot].ping||0)>2500){
+    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-Number(s.seats[slot].lastSeen||s.seats[slot].ping||0)>2500){
       mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=false;raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].hb=(Number(raw.seats[slot].hb||0)+1);}).catch(()=>{});
     }
     if(Math.random()<0.12)cleanupExpiredSeats();
