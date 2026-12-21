@@ -67,25 +67,19 @@ try {
   camera.lookAt(0,.35,0);
   const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-  renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled=false;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.25;
   stage.appendChild(renderer.domElement);
 
   scene.add(new THREE.HemisphereLight(0xe5efff,0x263044,2.1));
-  const key=new THREE.DirectionalLight(0xffffff,3.2);
-  key.position.set(-4,8,6);key.castShadow=true;
-  key.shadow.mapSize.set(2048,2048);
-  key.shadow.camera.left=-9;key.shadow.camera.right=9;key.shadow.camera.top=9;key.shadow.camera.bottom=-9;
-  scene.add(key);
-  const fill=new THREE.DirectionalLight(0x9bbcff,1.15);fill.position.set(5,4,-5);scene.add(fill);
+  const key=new THREE.DirectionalLight(0xffffff,4.0);
+  key.position.set(-4,8,6);scene.add(key);
+  const fill=new THREE.DirectionalLight(0xffffff,2.0);fill.position.set(5,4,-5);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xffffff,2.2);rim.position.set(0,3,-7);scene.add(rim);
 
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x263449,roughness:.92,metalness:.02}));
-  floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
-
-  const pipMat=new THREE.MeshStandardMaterial({color:0x101827,roughness:.38,metalness:.04});
+  const pipMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.32,metalness:.02});
   const pipGeo=new THREE.SphereGeometry(.078,20,16);
   const dice=[];
   const faceDefs=[
@@ -98,12 +92,12 @@ try {
   ];
   const cubeSize=1.34;
   const roundedGeo=new RoundedBoxGeometry(cubeSize,cubeSize,cubeSize,5,.105);
-  const diceMat=new THREE.MeshStandardMaterial({color:0xf8fafc,roughness:.28,metalness:.015});
+  const diceMat=new THREE.MeshStandardMaterial({color:0x080a0e,roughness:.34,metalness:.025});
   const spacing=1.72;
   for(let i=0;i<5;i++){
     const root=new THREE.Group();
     const cube=new THREE.Mesh(roundedGeo,diceMat);
-    cube.castShadow=true;cube.receiveShadow=true;root.add(cube);
+    root.add(cube);
     for(const f of faceDefs){
       const face=new THREE.Group();
       face.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),f.normal);
@@ -111,15 +105,14 @@ try {
         const pip=new THREE.Mesh(pipGeo,pipMat);
         pip.position.set(x,y,cubeSize/2-.012);
         pip.scale.set(1,1,.55);
-        pip.castShadow=true;
         face.add(pip);
       }
       root.add(face);
     }
-    root.position.set((i-2)*spacing,1.25,0);
-    root.rotation.set(Math.random()*1.4,Math.random()*2,Math.random()*1.2);
+    root.position.set((i-2)*spacing,cubeSize/2,0);
+    root.quaternion.identity();
     scene.add(root);
-    dice.push({root,from:new THREE.Quaternion(),to:new THREE.Quaternion(),startY:1.25,phase:Math.random()*Math.PI*2});
+    dice.push({root,from:new THREE.Quaternion(),to:new THREE.Quaternion(),startY:cubeSize/2,phase:Math.random()*Math.PI*2});
   }
 
   function orientationForTop(value){
@@ -168,7 +161,6 @@ try {
         d.root.quaternion.copy(q).multiply(spin);
         const bounce=Math.sin(Math.PI*t)*(.72+Math.sin(d.phase)*.08);
         d.root.position.y=d.startY+bounce;
-        d.root.position.x+=(Math.sin(t*Math.PI*2+d.phase)*.0015);
       }
       if(t>=1){
         for(const d of dice){
