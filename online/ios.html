@@ -1181,8 +1181,15 @@ function toggleStepSetting() { setCfg({autoStep:!getCfg().autoStep}); syncSettin
 function toggleSoundSetting() { const n=!getCfg().keySound; setCfg({keySound:n}); if (n) playKeySound(true); syncSettingsUI(); buildUI(); }
 function openExitMenu() { if (!viewOnly) { playFadeMusic("exit.mp3"); openModal("modal-exit"); } }
 function exitChoice(a) { closeModal("modal-exit"); stopMusic(); if (a==="exit"&&window.Android) Android.exitApp(); else if (a==="menu") showSplash(); else if (a==="save") openSlots("save"); else if (a==="load") openSlots("load"); }
-function getSlots() { try { const d=JSON.parse(localStorage.getItem("poker_slots")||"null"); return Array.isArray(d)&&d.length===10?d:Array(10).fill(null); } catch(e){ return Array(10).fill(null); } }
-function setSlots(s) { localStorage.setItem("poker_slots",JSON.stringify(s)); }
+// Хранилище игровых данных строго разделено по режимам.
+// Корневые страницы относятся к офлайн-режиму; каталог /online/ — к онлайну.
+function pokerGameStorageKey(name) {
+  const mode = /\/online\//.test(location.pathname) ? "online" : "offline";
+  return "poker_" + mode + "_" + name;
+}
+
+function getSlots() { try { const d=JSON.parse(localStorage.getItem(pokerGameStorageKey("slots"))||"null"); return Array.isArray(d)&&d.length===10?d:Array(10).fill(null); } catch(e){ return Array(10).fill(null); } }
+function setSlots(s) { localStorage.setItem(pokerGameStorageKey("slots"),JSON.stringify(s)); }
 let slotsMode="save";
 function openSlots(m) { slotsMode=m; document.getElementById("slots-title").textContent=m==="save"?"СОХРАНИТЬ В СЛОТ (1-10)":"ЗАГРУЗИТЬ ПАРТИЮ"; renderSlots(); openModal("modal-slots"); }
 function renderSlots() {
@@ -1199,8 +1206,8 @@ function renderSlots() {
   });
 }
 function confirmSaveSlot() { const s=getSlots(), nm=document.getElementById("save-name-inp").value.trim()||`Партия #${pendingSlotIdx+1}`; s[pendingSlotIdx]={name:nm,grid:JSON.parse(JSON.stringify(grid)),players:[...players]}; setSlots(s); closeModal("modal-savename"); renderSlots(); }
-function getLeaders() { try { const d=JSON.parse(localStorage.getItem("poker_leaders")||"[]"); return Array.isArray(d)?d:[]; } catch(e){ return []; } }
-function setLeaders(l) { localStorage.setItem("poker_leaders",JSON.stringify(l.slice(0,10))); }
+function getLeaders() { try { const d=JSON.parse(localStorage.getItem(pokerGameStorageKey("leaders"))||"[]"); return Array.isArray(d)?d:[]; } catch(e){ return []; } }
+function setLeaders(l) { localStorage.setItem(pokerGameStorageKey("leaders"),JSON.stringify(l.slice(0,10))); }
 function checkLeaderboard(pIdx,score) {
   let items=getLeaders(); const r=players.filter(n=>n.trim()&&!/^игрок-[1-4]$/i.test(n.trim())), dt=new Date().toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"2-digit"});
   items=items.filter(x=>x.key!==sessionId); items.push({key:sessionId,title:`${r.length?r.join("-"):"Партия"} (${dt})`,score,grid:JSON.parse(JSON.stringify(grid)),players:[...players]});
@@ -1230,8 +1237,8 @@ function exitLeaderView() {
   viewOnly=false; document.getElementById("leader-close").style.display="none";
   if (backupState) { setCfg({orient:backupState.orient}); grid=backupState.grid; players=backupState.players; buildUI(); if (backupState.wasSplash) showSplash(); openModal("modal-leaders"); }
 }
-function saveAuto() { if (!viewOnly) localStorage.setItem("poker_autosave",JSON.stringify({grid,players,sessionId})); }
-function loadAuto() { try { const d=JSON.parse(localStorage.getItem("poker_autosave")||"null"); if (d&&Array.isArray(d.grid)&&d.grid.length===16) { grid=d.grid; players=d.players||players; sessionId=d.sessionId||sessionId; } } catch(e){} }
+function saveAuto() { if (!viewOnly) localStorage.setItem(pokerGameStorageKey("autosave"),JSON.stringify({grid,players,sessionId})); }
+function loadAuto() { try { const d=JSON.parse(localStorage.getItem(pokerGameStorageKey("autosave"))||"null"); if (d&&Array.isArray(d.grid)&&d.grid.length===16) { grid=d.grid; players=d.players||players; sessionId=d.sessionId||sessionId; } } catch(e){} }
 window.onAndroidBack = function() {
   if (document.getElementById("rules-full-overlay").style.display === "flex") return toggleRules();
   for (const id of ["modal-savename","modal-slots","modal-leaders","modal-settings","modal-exit","modal-congrats"]) if (document.getElementById(id).style.display==="flex") return closeModal(id);
