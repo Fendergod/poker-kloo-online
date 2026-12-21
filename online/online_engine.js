@@ -160,7 +160,7 @@ function dieSVG(v,frz,foreign){
     const start=Number(s.turnStartedAt||0),v=s.turnVote,now=Date.now();if(v&&v.targetUid!==seat.uid)return s;
     if(!start){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnStartedAt)return false;r.turnStartedAt=Date.now();});return x.state||s;}catch(e){return s;}}
     if(v?.mode==="cooldown"&&Number(v.until)<=now){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnVote?.mode!=="cooldown"||Number(r.turnVote.until)>Date.now())return false;r.turnVote=null;r.turnStartedAt=Date.now()-300000;});return x.state||s;}catch(e){return s;}}
-    if(!v&&now-start>=300000){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnVote||Date.now()-Number(r.turnStartedAt||0)<300000)return false;r.turnVote={mode:"vote",target:t,targetUid:seat.uid,startedAt:Date.now(),votes:{}};});return x.state||s;}catch(e){return s;}}
+    if(!v&&voteOthers(s,t).length>0&&now-start>=300000){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnVote||Date.now()-Number(r.turnStartedAt||0)<300000)return false;r.turnVote={mode:"vote",target:t,targetUid:seat.uid,startedAt:Date.now(),votes:{}};});return x.state||s;}catch(e){return s;}}
     return s;
   }
   async function castTurnVote(choice){
@@ -176,7 +176,7 @@ function dieSVG(v,frz,foreign){
     if(v.mode==="cooldown"){const n=Math.max(0,Number(v.until)-Date.now()),mm=String(Math.floor(n/60000)).padStart(2,"0"),ss=String(Math.floor(n%60000/1000)).padStart(2,"0");el.innerHTML='<div style="'+css+'"><b style="color:#FFD54F;">'+nm+' — ОЖИДАНИЕ</b><div style="font-size:52px;font-weight:900;margin:12px;">'+mm+':'+ss+'</div><div>'+(v.reason==="split"?"Мнения разделились. Игрок остаётся.":"Подождать ещё 5 минут.")+'</div></div>';return;}
     const others=voteOthers(s,t),votes=v.votes||{},mine=slot>=0&&slot<=3?votes[UID]:null;
     const rows=others.map(o=>{const q=votes[o.uid],label=q==="wait"?"ПОДОЖДАТЬ ЕЩЁ 5 МИН.":q==="kick"?"ВЫГНАТЬ СРАЗУ":"ЕЩЁ НЕ ГОЛОСОВАЛ";return '<div style="display:flex;justify-content:space-between;padding:7px;border-bottom:1px solid #444;font-size:13px;"><b>'+o.name+'</b><span>'+label+'</span></div>';}).join("");
-    const dis=mine?"disabled":"";
+    const dis=(mine||slot<0||slot>3||slot===t)?"disabled":"";
     el.innerHTML='<div style="'+css+'"><div style="font-size:19px;font-weight:900;color:#FFD54F;">Игрок '+nm+' уже 5 минут тупит.</div><div style="margin:14px 0;text-align:left;">'+rows+'</div><div style="margin:8px;">'+(mine?"Ваш голос учтён":"Выберите решение")+'</div><button id="pk-vwait" '+dis+' style="width:100%;padding:12px;margin:4px;background:#292929;color:white;border:1px solid #FFD54F;border-radius:9px;font-weight:900;">Подождать ещё 5 мин.</button><button id="pk-vkick" '+dis+' style="width:100%;padding:12px;margin:4px;background:#321818;color:white;border:1px solid #D44;border-radius:9px;font-weight:900;">Выгнать сразу</button></div>';
     document.getElementById("pk-vwait").onclick=()=>castTurnVote("wait");document.getElementById("pk-vkick").onclick=()=>castTurnVote("kick");
   }
