@@ -1723,6 +1723,19 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
         /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
 
     var key = e.key;
+    if (key === "Backspace" || key === "Delete") {
+      if (typeof viewOnly !== "undefined" && viewOnly) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof selR !== "undefined" && typeof selC !== "undefined" &&
+          selR >= 0 && selC >= 0 && typeof grid !== "undefined" && grid[selR]) {
+        grid[selR][selC] = "";
+        if (typeof playKeySound === "function") playKeySound(false);
+        if (typeof refreshAll === "function") refreshAll();
+        if (typeof saveAuto === "function") saveAuto();
+      }
+      return;
+    }
     if (/^[0-9]$/.test(key)) {
       e.preventDefault();
       if (typeof inputChar === "function") inputChar(key);
