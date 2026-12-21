@@ -3,7 +3,7 @@
   let UID="",MY_NAME="",savedNick="";
   try{UID=localStorage.getItem("pk_uid")||"";MY_NAME=(localStorage.getItem("pk_myname")||"").slice(0,7);savedNick=(localStorage.getItem("pk_nick")||MY_NAME||"").slice(0,7);}catch(e){}
   if(!UID){UID="u_"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pk_uid",UID);}catch(e){}}
-  let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,fieldVisible=true,pendingWrite=Promise.resolve();
+  let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,fieldVisible=true,pendingWrite=Promise.resolve(),lastSeenRollSeq=null;
   const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:true,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
   // All critical room transitions use Firebase ETag compare-and-swap.
   async function mutateRoom(mutator, attempts=8){
@@ -300,13 +300,34 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
       const tx=await mutateRoom(raw=>{
         if(raw.turn!==slot||raw.seats?.[slot]?.uid!==UID||Number(raw.rc||0)>=3||Number(raw.rEnd||0)>Date.now())return false;
         const nr=Number(raw.rc||0)+1;fin=Array.from({length:5},(_,i)=>(raw.frz?.[i]&&nr>1)?Number(raw.dice?.[i]||1):((crypto.getRandomValues(new Uint32Array(1))[0]%6)+1));
-        raw.rc=nr;raw.dice=fin;raw.diceOwner=slot;raw.spd=sp;raw.rEnd=Date.now()+4000;
+        raw.rc=nr;raw.dice=fin;raw.diceOwner=slot;raw.spd=sp;
+        raw.rollSeq=(Number(raw.rollSeq)||0)+1;raw.rollStartedAt=Date.now();raw.rEnd=raw.rollStartedAt+4000;
       });
       if(!tx.ok){rolling=false;st=Object.assign(defSt(),tx.state);syncUI(st,true);dock();return;}
-      st=Object.assign(defSt(),tx.state);anim(fin,sp,()=>{rolling=false;syncUI(st,true);dock();});
+      st=Object.assign(defSt(),tx.state);lastSeenRollSeq=Number(st.rollSeq)||0;syncUI(st,true);
+      anim(fin,sp,()=>{rolling=false;syncUI(st,true);dock();},Number(st.rollStartedAt)||Date.now());
     }catch(err){rolling=false;alert(err.message||"Не удалось выполнить бросок");}
   }
-  function anim(fin,sp,cb){timers.forEach(clearInterval);timers=Array();const t0=Date.now();for(let i=0;i<5;i++){if(st.frz[i]&&st.rc>1)continue;const stop=t0+Math.round(4000*(0.68+0.32*(sp[i]/1.7)));timers.push(setInterval(()=>{st.dice[i]=Date.now()>=stop?fin[i]:(Math.floor(Math.random()*6)+1);const el=document.querySelector(`.onl-die[data-i="${i}"]`);if(el)el.innerHTML=dieSVG(st.dice[i],false);},Math.max(55,Math.round(95/sp[i]))));}setTimeout(()=>{timers.forEach(clearInterval);timers=Array();if(cb)cb();},4050);}
+  function anim(fin,sp,cb,startedAt=Date.now()){
+    timers.forEach(clearInterval);timers=Array();
+    const total=4000,now=Date.now(),elapsed=Math.max(0,now-Number(startedAt||now));
+    const ends=[];
+    for(let i=0;i<5;i++){
+      if(st.frz[i]&&st.rc>1){ends[i]=now;continue;}
+      const stop=Number(startedAt||now)+Math.round(total*(0.68+0.32*((Number(sp?.[i])||1)/1.7)));ends[i]=stop;
+      if(stop<=now){st.dice[i]=fin[i];continue;}
+      st.dice[i]=Math.floor(Math.random()*6)+1;
+      const firstEl=document.querySelector(`.onl-die[data-i="${i}"]`);if(firstEl)firstEl.innerHTML=dieSVG(st.dice[i],false);
+      const tick=setInterval(()=>{
+        st.dice[i]=Date.now()>=stop?fin[i]:(Math.floor(Math.random()*6)+1);
+        const el=document.querySelector(`.onl-die[data-i="${i}"]`);if(el)el.innerHTML=dieSVG(st.dice[i],false);
+        if(Date.now()>=stop){clearInterval(tick);timers=timers.filter(x=>x!==tick);}
+      },Math.max(55,Math.round(95/(Number(sp?.[i])||1))));
+      timers.push(tick);
+    }
+    const remaining=Math.max(0,total-elapsed);
+    setTimeout(()=>{timers.forEach(clearInterval);timers=Array();for(let i=0;i<5;i++)st.dice[i]=fin[i];if(cb)cb();},remaining+60);
+  }
   const _rst=window.resetGame;
   if(typeof _rst==="function"){window.resetGame=async function(){if(st){if(slot!==0){alert("Сброс таблицы доступен только Игроку 1!");return;}_rst.apply(this,arguments);edCell=null;lock=true;dock();pendingWrite=mutateRoom(raw=>{if(raw.seats?.[0]?.uid!==UID)return false;raw.grid=grid.map(rw=>[...rw]);raw.turnBaseGrid=raw.grid.map(rw=>[...rw]);raw.turn=0;raw.rc=0;raw.rEnd=0;raw.frz=[false,false,false,false,false];raw.diceOwner=null;raw.edCell=null;}).then(tx=>{if(tx.ok){st=Object.assign(defSt(),tx.state);syncUI(st,true);}else if(tx.state){st=Object.assign(defSt(),tx.state);syncUI(st,true);}}).catch(()=>{}).finally(()=>{lock=false;});}else{_rst.apply(this,arguments);}};}
   let passing=false;
@@ -522,11 +543,19 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     if(slot>=0&&slot<=3&&ownIndex<0){forceLocalKick();return;}
     if(ownIndex>=0){if(slot>=0&&slot<=3&&ownIndex<slot)shiftLocalColumnsLeft(slot-ownIndex);slot=ownIndex;}
     if(document.visibilityState==="visible"&&lostSince){lostSince=0;try{localStorage.removeItem("pk_lost_ts");}catch(e){}updLostBanner(0);}
-    const pr=(st&&st.rEnd)||0;st=s;
+    const incomingRollSeq=Number(s.rollSeq)||0;
+    const isNewRoll=lastSeenRollSeq===null ? Boolean(incomingRollSeq&&Number(s.rollStartedAt)&&Date.now()-Number(s.rollStartedAt)<4000) : incomingRollSeq!==lastSeenRollSeq;
+    if(incomingRollSeq)lastSeenRollSeq=incomingRollSeq;
+    st=s;
     if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-lastUserActivity<300000&&Date.now()-Number(s.seats[slot].lastSeen||s.seats[slot].ping||0)>2500){
       mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=false;raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].hb=(Number(raw.seats[slot].hb||0)+1);}).catch(()=>{});
     }
     if(Math.random()<0.12)cleanupExpiredSeats();
-    if(s.rEnd>Date.now()-4500&&s.rEnd!==pr&&slot!==s.turn){rolling=true;anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);});}else syncUI(s,false);
+    const rollStartedAt=Number(s.rollStartedAt)||((Number(s.rEnd)||0)-4000);
+    const rollRemaining=4000-(Date.now()-rollStartedAt);
+    if(isNewRoll&&slot!==s.turn&&rollRemaining>0){
+      rolling=true;syncUI(s,true);
+      anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);},rollStartedAt);
+    }else syncUI(s,false);
   },900);
 })();
