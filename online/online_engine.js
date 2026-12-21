@@ -4,7 +4,7 @@
   try{UID=localStorage.getItem("pk_uid")||"";MY_NAME=(localStorage.getItem("pk_myname")||"").slice(0,7);savedNick=(localStorage.getItem("pk_nick")||MY_NAME||"").slice(0,7);}catch(e){}
   if(!UID){UID="u_"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pk_uid",UID);}catch(e){}}
   let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,fieldVisible=true,pendingWrite=Promise.resolve(),lastSeenRollSeq=null;
-  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:true,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
+  const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:true,dice:[1,2,3,4,5],firstDice:null,frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
   // All critical room transitions use Firebase ETag compare-and-swap.
   async function mutateRoom(mutator, attempts=8){
     for(let n=0;n<attempts;n++){
@@ -36,7 +36,7 @@
     if(s.edCell&&Number.isInteger(s.edCell.c)){if(Math.floor(s.edCell.c/3)===k)s.edCell=null;else if(Math.floor(s.edCell.c/3)>k)s.edCell.c-=3;}
     for(let i=0;i<4;i++)if(!s.seats[i])s.players[i]="ИГРОК-"+(i+1);
     if(!s.seats.some(Boolean))Object.assign(s,defSt());
-    else if(oldTurn===k){s.turn=nxtT(s,(k+3)%4);s.rc=0;s.frz=[false,false,false,false,false];s.rEnd=0;s.edCell=null;s.turnBaseGrid=s.grid.map(r=>r.slice());}
+    else if(oldTurn===k){s.turn=nxtT(s,(k+3)%4);s.rc=0;s.firstDice=null;s.frz=[false,false,false,false,false];s.rEnd=0;s.edCell=null;s.turnBaseGrid=s.grid.map(r=>r.slice());}
     else if(oldTurn>k)s.turn=oldTurn-1;
   }
   async function getR(){
@@ -74,8 +74,8 @@
   const isAway=(seat,idx)=>{if(!seat||!seat.uid)return false;if(seat.away===true)return true;return Date.now()-Number(seat.lastSeen||seat.ping||0)>22000;};
   const cntF=(g,p)=>{let c=0;for(let r=0;r<16;r++)for(let k=0;k<3;k++)if((g[r][p*3+k]||"").trim()!=="")c++;return c;};
   const nxtT=(s,cur)=>{for(let k=1;k<=4;k++){const c=(cur+k)%4,seat=s.seats[c];if((seat||cntF(s.grid,c)>0)&&cntF(s.grid,c)<48)return c;}return cur;};
-  function okDice(row,dice,rn,col){
-    if(rn<=0)return Array();const m=rn===1?2:1,sum=dice.reduce((a,b)=>a+b,0),cnt=Array(7).fill(0);dice.forEach(d=>cnt[d]++);
+  function okDice(row,dice,rn,col,sourceGrid,firstDice){
+    if(rn<=0)return Array();const m=rn===1?2:1,sum=dice.reduce((a,b)=>a+b,0),cnt=Array(7).fill(0);
     const vals=cnt.slice(1).filter(x=>x>0).sort((a,b)=>b-a),uniq=Array.from(new Set(dice)).sort((a,b)=>a-b).join(","),res=new Set([0]);
     if(row<=5)res.add((cnt[row+1]-3)*(row+1));
     else if(row===6){for(let f=1;f<=6;f++)if(cnt[f]>=2)res.add(f*2*m);}
@@ -87,9 +87,11 @@
     else if(row===12&&uniq==="2,3,4,5,6")res.add(20*m);
     else if(row===13&&vals[0]===5)res.add((50+sum)*m);
     else if(row===14){if(rn===1)res.add(sum*2);else if(typeof getCfg==="function"&&getCfg().sumAnyHand===true)res.add(sum);}
-    else if(row===15&&typeof col==="number"&&col>=0&&typeof grid!=="undefined"){
-      let all15=true;for(let rr=0;rr<15;rr++){if(!(grid[rr]&&String(grid[rr][col]||"").trim()!=="")){all15=false;break;}}
-      if(all15){for(let gr=6;gr<=13;gr++){if(String(grid[gr][col]||"").trim()==="0"){okDice(gr,dice,rn,col).forEach(v=>{if(v>0)res.add(v);});}}}
+    else if(row===15&&typeof col==="number"&&col>=0){
+      const g=Array.isArray(sourceGrid)?sourceGrid:grid;
+      const fd=Array.isArray(firstDice)?firstDice:(rn===1?dice:null);
+      let all15=Array.isArray(g);for(let rr=0;rr<15&&all15;rr++){if(!(g[rr]&&String(g[rr][col]??"").trim()!==""))all15=false;}
+      if(all15&&Array.isArray(fd)&&fd.length===5){for(let gr=6;gr<=14;gr++){if(String(g[gr]?.[col]??"").trim()==="0"){okDice(gr,fd,1,col,g,fd).forEach(v=>{if(v>0)res.add(v);});}}}
     }
     return Array.from(res);
   }
@@ -300,6 +302,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
       const tx=await mutateRoom(raw=>{
         if(raw.turn!==slot||raw.seats?.[slot]?.uid!==UID||Number(raw.rc||0)>=3||Number(raw.rEnd||0)>Date.now())return false;
         const nr=Number(raw.rc||0)+1;fin=Array.from({length:5},(_,i)=>(raw.frz?.[i]&&nr>1)?Number(raw.dice?.[i]||1):((crypto.getRandomValues(new Uint32Array(1))[0]%6)+1));
+        if(nr===1)raw.firstDice=[...fin];
         raw.rc=nr;raw.dice=fin;raw.diceOwner=slot;raw.spd=sp;
         raw.rollSeq=(Number(raw.rollSeq)||0)+1;raw.rollStartedAt=Date.now();raw.rEnd=raw.rollStartedAt+4000;
       });
@@ -329,7 +332,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
     setTimeout(()=>{timers.forEach(clearInterval);timers=Array();for(let i=0;i<5;i++)st.dice[i]=fin[i];if(cb)cb();},remaining+60);
   }
   const _rst=window.resetGame;
-  if(typeof _rst==="function"){window.resetGame=async function(){if(st){if(slot!==0){alert("Сброс таблицы доступен только Игроку 1!");return;}_rst.apply(this,arguments);edCell=null;lock=true;dock();pendingWrite=mutateRoom(raw=>{if(raw.seats?.[0]?.uid!==UID)return false;raw.grid=grid.map(rw=>[...rw]);raw.turnBaseGrid=raw.grid.map(rw=>[...rw]);raw.turn=0;raw.rc=0;raw.rEnd=0;raw.frz=[false,false,false,false,false];raw.diceOwner=null;raw.edCell=null;}).then(tx=>{if(tx.ok){st=Object.assign(defSt(),tx.state);syncUI(st,true);}else if(tx.state){st=Object.assign(defSt(),tx.state);syncUI(st,true);}}).catch(()=>{}).finally(()=>{lock=false;});}else{_rst.apply(this,arguments);}};}
+  if(typeof _rst==="function"){window.resetGame=async function(){if(st){if(slot!==0){alert("Сброс таблицы доступен только Игроку 1!");return;}_rst.apply(this,arguments);edCell=null;lock=true;dock();pendingWrite=mutateRoom(raw=>{if(raw.seats?.[0]?.uid!==UID)return false;raw.grid=grid.map(rw=>[...rw]);raw.turnBaseGrid=raw.grid.map(rw=>[...rw]);raw.turn=0;raw.rc=0;raw.firstDice=null;raw.rEnd=0;raw.frz=[false,false,false,false,false];raw.diceOwner=null;raw.edCell=null;}).then(tx=>{if(tx.ok){st=Object.assign(defSt(),tx.state);syncUI(st,true);}else if(tx.state){st=Object.assign(defSt(),tx.state);syncUI(st,true);}}).catch(()=>{}).finally(()=>{lock=false;});}else{_rst.apply(this,arguments);}};}
   let passing=false;
   async function passT(){
     if(passing)return;
@@ -353,7 +356,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
       st=Object.assign(defSt(),raw);
       if(st.dig&&edCell){if(edCell.r<0||edCell.r>=16||edCell.c<slot*3||edCell.c>=slot*3+3){latest=raw;break;}const locVal=String(grid?.[edCell.r]?.[edCell.c]??"").trim();if(!locVal||!isAllowedVal(edCell.r,edCell.c,locVal,false)){latest=raw;break;}}
       const next=Object.assign(defSt(),raw);next.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>raw.grid?.[r]?.[c]!=null?String(raw.grid[r][c]):""));
-      if(edCell){next.grid[edCell.r][edCell.c]=String(grid[edCell.r][edCell.c]??"").trim();}next.turn=nxtT(next,slot);next.rc=0;next.frz=Array(5).fill(false);next.rEnd=0;next.edCell=null;next.turnBaseGrid=next.grid.map(rw=>[...rw]);
+      if(edCell){next.grid[edCell.r][edCell.c]=String(grid[edCell.r][edCell.c]??"").trim();}next.turn=nxtT(next,slot);next.rc=0;next.firstDice=null;next.frz=Array(5).fill(false);next.rEnd=0;next.edCell=null;next.turnBaseGrid=next.grid.map(rw=>[...rw]);
       let wr;try{wr=await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":etag||"null_etag"},body:JSON.stringify(next)});}catch(err){passing=false;throw err;}
       if(wr.status===412)continue;
       if(!wr.ok){passing=false;throw new Error("Firebase write failed");}
@@ -398,7 +401,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
   function isAllowedVal(r,c,raw,partial){
     const s=String(raw||"").trim();if(!s)return true;
     if(partial&&s==="-")return r<=5;
-    const allowed=okDice(r,st.dice,st.rc,c).filter(v=>(VALID_VALUES[r]||[]).includes(v)).map(String);
+    const allowed=okDice(r,st.dice,st.rc,c,st.grid,st.firstDice).filter(v=>(VALID_VALUES[r]||[]).includes(v)).map(String);
     if(partial)return allowed.some(a=>a===s||(a.startsWith(s)&&s.length<a.length));
     return allowed.includes(s);
   }
