@@ -69,15 +69,14 @@ try {
   renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
   renderer.shadowMap.enabled=false;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.25;
+  renderer.toneMapping=THREE.NoToneMapping;
   stage.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xe5efff,0x263044,1.0));
-  const key=new THREE.DirectionalLight(0xffffff,1.6);
+  scene.add(new THREE.HemisphereLight(0xe5efff,0x263044,0.55));
+  const key=new THREE.DirectionalLight(0xffffff,0.85);
   key.position.set(-4,8,6);scene.add(key);
-  const fill=new THREE.DirectionalLight(0xffffff,0.65);fill.position.set(5,4,-5);scene.add(fill);
-  const rim=new THREE.DirectionalLight(0xffffff,0.45);rim.position.set(0,3,-7);scene.add(rim);
+  const fill=new THREE.DirectionalLight(0xffffff,0.35);fill.position.set(5,4,-5);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xffffff,0.15);rim.position.set(0,3,-7);scene.add(rim);
 
   const pipMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});
   const pipGeo=new THREE.SphereGeometry(.078,20,16);
