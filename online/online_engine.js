@@ -159,11 +159,29 @@ function dieSVG(v,frz,foreign){
 
   function voteOthers(s,t){return (s.seats||[]).map((x,i)=>({i,uid:x?.uid,name:s.players?.[i]||("ИГРОК-"+(i+1))})).filter(x=>x.uid&&x.i!==t);}
   async function ensureTurnVote(s){
-    if(!s||!Array.isArray(s.seats))return s;const t=Number(s.turn),seat=s.seats[t];if(!seat?.uid||Number(s.rc||0)>0)return s;
-    const start=Number(s.turnStartedAt||0),v=s.turnVote,now=serverNow();if(v&&v.targetUid!==seat.uid)return s;
+    if(!s||!Array.isArray(s.seats))return s;
+    const v=s.turnVote,now=serverNow();
+    // The 30-minute deadline is absolute from the moment this vote window opened.
+    // It is not extended by votes, inactivity, or a returning target.
+    if(v?.mode==="vote"&&Number(v.startedAt)>0&&now-Number(v.startedAt)>=1800000){
+      const target=Number(v.target),targetUid=v.targetUid,opened=Number(v.startedAt);
+      try{
+        const x=await mutateRoom(r=>{
+          const live=r.turnVote;
+          if(live?.mode!=="vote"||Number(live.target)!==target||live.targetUid!==targetUid||
+             Number(live.startedAt)!==opened||Number(r.turn)!==target||
+             r.seats?.[target]?.uid!==targetUid||Number(r.rc||0)>0||
+             serverNow()-Number(live.startedAt)<1800000)return false;
+          Object.assign(r,defSt());
+        });
+        return x.state||s;
+      }catch(e){return s;}
+    }
+    const t=Number(s.turn),seat=s.seats[t];if(!seat?.uid||Number(s.rc||0)>0)return s;
+    const start=Number(s.turnStartedAt||0);if(v&&v.targetUid!==seat.uid)return s;
     if(!start){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnStartedAt)return false;r.turnStartedAt={".sv":"timestamp"};});return x.state||s;}catch(e){return s;}}
     if(v?.mode==="cooldown"&&Number(v.cooldownStartedAt)+300000<=now){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnVote?.mode!=="cooldown"||Number(r.turnVote.cooldownStartedAt)+300000>serverNow())return false;r.turnVote={mode:"vote",target:t,targetUid:seat.uid,startedAt:{".sv":"timestamp"},votes:{}};});return x.state||s;}catch(e){return s;}}
-    if(!v&&voteOthers(s,t).length>0&&now-start>=300000){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnVote||serverNow()-Number(r.turnStartedAt||0)<300000)return false;r.turnVote={mode:"vote",target:t,targetUid:seat.uid,startedAt:Date.now(),votes:{}};});return x.state||s;}catch(e){return s;}}
+    if(!v&&voteOthers(s,t).length>0&&now-start>=300000){try{const x=await mutateRoom(r=>{if(r.turn!==t||r.seats?.[t]?.uid!==seat.uid||Number(r.rc||0)>0||r.turnVote||serverNow()-Number(r.turnStartedAt||0)<300000)return false;r.turnVote={mode:"vote",target:t,targetUid:seat.uid,startedAt:{".sv":"timestamp"},votes:{}};});return x.state||s;}catch(e){return s;}}
     return s;
   }
   async function castTurnVote(choice){
