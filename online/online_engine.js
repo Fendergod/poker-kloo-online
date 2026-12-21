@@ -395,7 +395,22 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
   let lastUserActivity=Date.now();
   ["pointerdown","keydown","touchstart","click"].forEach(ev=>document.addEventListener(ev,()=>{lastUserActivity=Date.now();},{passive:true}));
   const pushNow=()=>{if(st&&slot>=0&&slot<=3){pendingWrite=mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID||raw.turn!==slot)return false;for(let r=0;r<16;r++)for(let c=slot*3;c<slot*3+3;c++)raw.grid[r][c]=grid[r][c]??"";raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].away=false;}).catch(()=>{});}};
-  const sendAway=aw=>{if(slot<0||slot>3)return;mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=Boolean(aw);if(!aw){raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};}}).catch(()=>{});};
+  // Serialize presence writes so a delayed heartbeat cannot overwrite a later hide/show event.
+  let presenceQueue=Promise.resolve();
+  const writePresence=aw=>{
+    if(slot<0||slot>3)return presenceQueue;
+    presenceQueue=presenceQueue.catch(()=>{}).then(()=>mutateRoom(raw=>{
+      if(raw.seats?.[slot]?.uid!==UID)return false;
+      raw.seats[slot].away=Boolean(aw);
+      if(!aw){raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};}
+    })).catch(()=>{});
+    return presenceQueue;
+  };
+  const sendAway=aw=>writePresence(aw);
+  // Presence heartbeat is independent of the game polling/rolling/lock cycle.
+  setInterval(()=>{
+    if(document.visibilityState==="visible"&&slot>=0&&slot<=3)writePresence(false);
+  },3000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")lastUserActivity=Date.now();sendAway(document.visibilityState!=="visible");});
   window.addEventListener("pagehide",()=>sendAway(true));
   function isAllowedVal(r,c,raw,partial){
@@ -550,9 +565,6 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     const isNewRoll=lastSeenRollSeq===null ? Boolean(incomingRollSeq&&Number(s.rollStartedAt)&&Date.now()-Number(s.rollStartedAt)<4000) : incomingRollSeq!==lastSeenRollSeq;
     if(incomingRollSeq)lastSeenRollSeq=incomingRollSeq;
     st=s;
-    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-Number(s.seats[slot].lastSeen||s.seats[slot].ping||0)>2500){
-      mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=false;raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].hb=(Number(raw.seats[slot].hb||0)+1);}).catch(()=>{});
-    }
     if(Math.random()<0.12)cleanupExpiredSeats();
     if(isNewRoll&&!rolling){
       rolling=true;syncUI(s,true);
