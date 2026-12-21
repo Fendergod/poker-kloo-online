@@ -85,7 +85,7 @@
     else if(row===10&&((vals[0]===3&&vals[1]===2)||vals[0]===5))res.add(sum*m);
     else if(row===11&&uniq==="1,2,3,4,5")res.add(15*m);
     else if(row===12&&uniq==="2,3,4,5,6")res.add(20*m);
-    else if(row===13&&vals[0]===5)res.add((50+sum)*m);
+    else if(row===13&&vals[0]===5)res.add((40+dice[0]*10)*m);
     else if(row===14){if(rn===1)res.add(sum*2);else if(typeof getCfg==="function"&&getCfg().sumAnyHand===true)res.add(sum);}
     else if(row===15&&typeof col==="number"&&col>=0){
       const g=Array.isArray(sourceGrid)?sourceGrid:grid;
