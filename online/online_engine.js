@@ -554,11 +554,10 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
       mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=false;raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].hb=(Number(raw.seats[slot].hb||0)+1);}).catch(()=>{});
     }
     if(Math.random()<0.12)cleanupExpiredSeats();
-    const rollStartedAt=Number(s.rollStartedAt)||((Number(s.rEnd)||0)-4000);
-    const rollRemaining=4000-(Date.now()-rollStartedAt);
-    if(isNewRoll&&!rolling&&rollRemaining>0){
+    if(isNewRoll&&!rolling){
       rolling=true;syncUI(s,true);
-      anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);},rollStartedAt);
+      // Start remote animation on local receipt; never compare clocks of different devices.
+      anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);},Date.now());
     }else syncUI(s,false);
   },900);
 })();
