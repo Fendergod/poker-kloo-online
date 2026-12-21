@@ -1642,5 +1642,27 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
 #settings-youtube img{display:block!important;width:100%!important;height:auto!important;max-width:100%!important;object-fit:contain!important;object-position:center!important}
 </style>
 
+
+<script id="PC_PHYSICAL_KEYBOARD_INPUT">
+(function () {
+  // Физическая клавиатура: только устройства без сенсорного ввода (ПК).
+  var isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+  if (isTouchDevice) return;
+
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+
+    var target = e.target;
+    if (target && (target.isContentEditable ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+
+    var key = e.key;
+    if (/^[0-9]$/.test(key)) {
+      e.preventDefault();
+      if (typeof inputChar === "function") inputChar(key);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
