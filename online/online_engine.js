@@ -398,7 +398,7 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
   function isAllowedVal(r,c,raw,partial){
     const s=String(raw||"").trim();if(!s)return true;
     if(partial&&s==="-")return r<=5;
-    const allowed=okDice(r,st.dice,st.rc,c).map(String);
+    const allowed=okDice(r,st.dice,st.rc,c).filter(v=>(VALID_VALUES[r]||[]).includes(v)).map(String);
     if(partial)return allowed.some(a=>a===s||(a.startsWith(s)&&s.length<a.length));
     return allowed.includes(s);
   }
