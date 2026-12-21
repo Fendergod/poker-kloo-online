@@ -30,6 +30,27 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
+<script>
+(function(){
+  const status=document.getElementById('status');
+  const error=document.getElementById('error');
+  function show(message){
+    if(error){error.style.display='block';error.textContent='Ошибка загрузки 3D: '+message;}
+    if(status)status.textContent='3D-сцена не запустилась';
+  }
+  window.addEventListener('error',function(e){
+    if(e.message||e.filename)show((e.message||'Ошибка скрипта')+(e.filename?' · '+e.filename.split('/').pop():''));
+  });
+  window.addEventListener('unhandledrejection',function(e){
+    const r=e.reason;
+    show(r&&r.message?r.message:String(r||'неизвестная ошибка'));
+  });
+  setTimeout(function(){
+    const canvas=document.querySelector('#stage canvas');
+    if(!canvas)show('модуль Three.js не создал WebGL-сцену. Проверь подключение к CDN и поддержку WebGL.');
+  },5000);
+})();
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { RoundedBoxGeometry } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js';
