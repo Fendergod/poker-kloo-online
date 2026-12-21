@@ -71,7 +71,7 @@
       throw new Error("Firebase initialization conflict");
     }finally{setTimeout(()=>{lock=false;},240);}
   }
-  const isAway=(seat,idx)=>{if(!seat||!seat.uid)return false;if(seat.away===true)return true;return Date.now()-Number(seat.lastSeen||seat.ping||0)>22000;};
+  const isAway=(seat,idx)=>{if(!seat||!seat.uid)return false;return seat.away===true;};
   const cntF=(g,p)=>{let c=0;for(let r=0;r<16;r++)for(let k=0;k<3;k++)if((g[r][p*3+k]||"").trim()!=="")c++;return c;};
   const nxtT=(s,cur)=>{for(let k=1;k<=4;k++){const c=(cur+k)%4,seat=s.seats[c];if((seat||cntF(s.grid,c)>0)&&cntF(s.grid,c)<48)return c;}return cur;};
   function okDice(row,dice,rn,col,sourceGrid,firstDice){
@@ -550,7 +550,7 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     const isNewRoll=lastSeenRollSeq===null ? Boolean(incomingRollSeq&&Number(s.rollStartedAt)&&Date.now()-Number(s.rollStartedAt)<4000) : incomingRollSeq!==lastSeenRollSeq;
     if(incomingRollSeq)lastSeenRollSeq=incomingRollSeq;
     st=s;
-    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-lastUserActivity<300000&&Date.now()-Number(s.seats[slot].lastSeen||s.seats[slot].ping||0)>2500){
+    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-Number(s.seats[slot].lastSeen||s.seats[slot].ping||0)>2500){
       mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=false;raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].hb=(Number(raw.seats[slot].hb||0)+1);}).catch(()=>{});
     }
     if(Math.random()<0.12)cleanupExpiredSeats();
