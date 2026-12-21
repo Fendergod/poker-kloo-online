@@ -29,6 +29,7 @@
   }
   function removeSeatData(s,k){
     const oldTurn=Number(s.turn)||0;
+    const removedUid=s.seats?.[k]?.uid||null;
     s.seats=Array.isArray(s.seats)?s.seats:[null,null,null,null];
     s.players=Array.isArray(s.players)?s.players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"];
     s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>s.grid?.[r]?.[c]??""));
@@ -40,7 +41,13 @@
     for(let i=0;i<4;i++)if(!s.seats[i])s.players[i]="ИГРОК-"+(i+1);
     if(!s.seats.some(Boolean))Object.assign(s,defSt());
     else if(oldTurn===k){s.turn=nxtT(s,(k+3)%4);s.turnStartedAt={".sv":"timestamp"};s.turnVote=null;s.rc=0;s.firstDice=null;s.frz=[false,false,false,false,false];s.rEnd=0;s.edCell=null;s.turnBaseGrid=s.grid.map(r=>r.slice());}
-    else if(oldTurn>k)s.turn=oldTurn-1;
+    else{
+      if(oldTurn>k)s.turn=oldTurn-1;
+      if(s.turnVote){
+        if(removedUid&&s.turnVote.votes)delete s.turnVote.votes[removedUid];
+        if(Number(s.turnVote.target)>k)s.turnVote.target=Number(s.turnVote.target)-1;
+      }
+    }
   }
   async function getR(){
     try{
