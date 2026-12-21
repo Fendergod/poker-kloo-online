@@ -395,9 +395,10 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
   let lastUserActivity=Date.now();
   ["pointerdown","keydown","touchstart","click"].forEach(ev=>document.addEventListener(ev,()=>{lastUserActivity=Date.now();},{passive:true}));
   const pushNow=()=>{if(st&&slot>=0&&slot<=3){pendingWrite=mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID||raw.turn!==slot)return false;for(let r=0;r<16;r++)for(let c=slot*3;c<slot*3+3;c++)raw.grid[r][c]=grid[r][c]??"";raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].away=false;}).catch(()=>{});}};
-  const sendAway=aw=>{if(slot<0||slot>3)return;mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=Boolean(aw);if(!aw){raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};}}).catch(()=>{});};
+  const sendAway=async aw=>{if(slot<0||slot>3)return;const k=slot,url=DB.replace("room.json","seats/"+k+".json");try{const rr=await fetch(url+"?t="+Date.now(),{cache:"no-store",headers:{"X-Firebase-ETag":"true"}});if(!rr.ok)return;const etag=rr.headers.get("ETag"),seat=await rr.json();if(!seat||seat.uid!==UID)return;const patch={away:Boolean(aw)};if(!aw){patch.ping=Date.now();patch.lastSeen={".sv":"timestamp"};}await fetch(url,{method:"PATCH",headers:{"Content-Type":"application/json","If-Match":etag||"null_etag"},body:JSON.stringify(patch)});}catch(e){}};
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")lastUserActivity=Date.now();sendAway(document.visibilityState!=="visible");});
   window.addEventListener("pagehide",()=>sendAway(true));
+  setInterval(()=>{if(slot>=0&&slot<=3&&document.visibilityState==="visible")sendAway(false);},5000);
   function isAllowedVal(r,c,raw,partial){
     const s=String(raw||"").trim();if(!s)return true;
     if(partial&&s==="-")return r<=5;
@@ -550,9 +551,7 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     const isNewRoll=lastSeenRollSeq===null ? Boolean(incomingRollSeq&&Number(s.rollStartedAt)&&Date.now()-Number(s.rollStartedAt)<4000) : incomingRollSeq!==lastSeenRollSeq;
     if(incomingRollSeq)lastSeenRollSeq=incomingRollSeq;
     st=s;
-    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-Number(s.seats[slot].lastSeen||s.seats[slot].ping||0)>2500){
-      mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=false;raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].hb=(Number(raw.seats[slot].hb||0)+1);}).catch(()=>{});
-    }
+    
     if(Math.random()<0.12)cleanupExpiredSeats();
     if(isNewRoll&&!rolling){
       rolling=true;syncUI(s,true);
