@@ -314,22 +314,26 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
   function anim(fin,sp,cb,startedAt=Date.now()){
     timers.forEach(clearInterval);timers=Array();
     const total=4000,now=Date.now(),elapsed=Math.max(0,now-Number(startedAt||now));
-    const ends=[];
     for(let i=0;i<5;i++){
-      if(st.frz[i]&&st.rc>1){ends[i]=now;continue;}
-      const stop=Number(startedAt||now)+total;ends[i]=stop;
-      if(stop<=now){st.dice[i]=fin[i];continue;}
+      if(st.frz[i]&&st.rc>1)continue;
       st.dice[i]=Math.floor(Math.random()*6)+1;
       const firstEl=document.querySelector(`.onl-die[data-i="${i}"]`);if(firstEl)firstEl.innerHTML=dieSVG(st.dice[i],false);
       const tick=setInterval(()=>{
-        st.dice[i]=Date.now()>=stop?fin[i]:(Math.floor(Math.random()*6)+1);
+        st.dice[i]=Math.floor(Math.random()*6)+1;
         const el=document.querySelector(`.onl-die[data-i="${i}"]`);if(el)el.innerHTML=dieSVG(st.dice[i],false);
-        if(Date.now()>=stop){clearInterval(tick);timers=timers.filter(x=>x!==tick);}
       },Math.max(55,Math.round(95/(Number(sp?.[i])||1))));
       timers.push(tick);
     }
     const remaining=Math.max(0,total-elapsed);
-    setTimeout(()=>{timers.forEach(clearInterval);timers=Array();for(let i=0;i<5;i++)st.dice[i]=fin[i];if(cb)cb();},remaining+60);
+    setTimeout(()=>{
+      timers.forEach(clearInterval);timers=Array();
+      for(let i=0;i<5;i++)st.dice[i]=fin[i];
+      for(let i=0;i<5;i++){
+        const el=document.querySelector(`.onl-die[data-i="${i}"]`);
+        if(el)el.innerHTML=dieSVG(fin[i],false);
+      }
+      if(cb)cb();
+    },remaining);
   }
   const _rst=window.resetGame;
   if(typeof _rst==="function"){window.resetGame=async function(){if(st){if(slot!==0){alert("Сброс таблицы доступен только Игроку 1!");return;}_rst.apply(this,arguments);edCell=null;lock=true;dock();pendingWrite=mutateRoom(raw=>{if(raw.seats?.[0]?.uid!==UID)return false;raw.grid=grid.map(rw=>[...rw]);raw.turnBaseGrid=raw.grid.map(rw=>[...rw]);raw.turn=0;raw.rc=0;raw.firstDice=null;raw.rEnd=0;raw.frz=[false,false,false,false,false];raw.diceOwner=null;raw.edCell=null;}).then(tx=>{if(tx.ok){st=Object.assign(defSt(),tx.state);syncUI(st,true);}else if(tx.state){st=Object.assign(defSt(),tx.state);syncUI(st,true);}}).catch(()=>{}).finally(()=>{lock=false;});}else{_rst.apply(this,arguments);}};}
