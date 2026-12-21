@@ -5,32 +5,73 @@
   if(!UID){UID="u_"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pk_uid",UID);}catch(e){}}
   let slot=-1,st=null,edCell=null,rolling=false,timers=Array(),hash="",lock=false,fieldVisible=true,pendingWrite=Promise.resolve();
   const defSt=()=>({grid:Array.from({length:16},()=>Array(12).fill("")),players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"],seats:[null,null,null,null],turn:0,dig:true,dice:[1,2,3,4,5],frz:[false,false,false,false,false],rc:0,rEnd:0,spd:[1,1,1,1,1],diceOwner:null,ts:Date.now()});
-  async function getR(){
-    try{const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt();await putR(s);return s;}const s=Object.assign(defSt(),d);s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]||(i+1)));s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));s.diceOwner=Number.isInteger(d.diceOwner)?d.diceOwner:null;
-trackHb(s);
-let kicked=false;
-for(let k=3;k>=0;k--){
-  const rec=s.seats[k]&&s.seats[k].uid?seenHb[s.seats[k].uid]:null;
-  if(s.seats[k]&&rec&&(Date.now()-rec.ts>300000)){
-    const oldT=s.turn;
+  // All critical room transitions use Firebase ETag compare-and-swap.
+  async function mutateRoom(mutator, attempts=8){
+    for(let n=0;n<attempts;n++){
+      const rr=await fetch(DB+"?t="+Date.now(),{cache:"no-store",headers:{"X-Firebase-ETag":"true"}});
+      if(!rr.ok)throw new Error("Firebase read failed");
+      const etag=rr.headers.get("ETag"),raw=await rr.json();
+      if(!raw||!Array.isArray(raw.grid))throw new Error("Комната ещё не создана");
+      const next=JSON.parse(JSON.stringify(raw));
+      const result=mutator(next);
+      if(result===false)return {ok:false,state:raw};
+      next.ts=Date.now();
+      const wr=await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":etag||"null_etag"},body:JSON.stringify(next)});
+      if(wr.status===412)continue;
+      if(!wr.ok)throw new Error("Firebase write failed");
+      st=Object.assign(defSt(),next);
+      return {ok:true,state:next};
+    }
+    throw new Error("Не удалось согласовать состояние комнаты. Повторите действие.");
+  }
+  function removeSeatData(s,k){
+    const oldTurn=Number(s.turn)||0;
+    s.seats=Array.isArray(s.seats)?s.seats:[null,null,null,null];
+    s.players=Array.isArray(s.players)?s.players:["ИГРОК-1","ИГРОК-2","ИГРОК-3","ИГРОК-4"];
+    s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>s.grid?.[r]?.[c]??""));
     s.seats.splice(k,1);s.seats.push(null);
-    s.players.splice(k,1);s.players.push("ИГРОК-"+(s.players.length+1));
-    for(let r=0;r<16;r++){const cols=s.grid[r].slice();for(let c=k*3;c<9;c++)s.grid[r][c]=cols[c+3]||"";for(let c=9;c<12;c++)s.grid[r][c]="";}
-    if(Array.isArray(s.turnBaseGrid)){for(let r=0;r<16;r++){const bc=s.turnBaseGrid[r].slice();for(let c=k*3;c<9;c++)s.turnBaseGrid[r][c]=bc[c+3]||"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}}
-    if(!s.seats.some(Boolean)){Object.assign(s,defSt());}
-    else if(oldT===k){s.turn=nxtT(s,(k+3)%4);s.rc=0;s.frz=Array(5).fill(false);s.rEnd=0;s.edCell=null;}
-    else if(oldT>k){s.turn=oldT-1;}
-    kicked=true;
+    s.players.splice(k,1);s.players.push("ИГРОК-4");
+    for(let r=0;r<16;r++){const row=s.grid[r].slice();for(let c=k*3;c<9;c++)s.grid[r][c]=row[c+3]??"";for(let c=9;c<12;c++)s.grid[r][c]="";}
+    if(Array.isArray(s.turnBaseGrid))for(let r=0;r<16;r++){const row=s.turnBaseGrid[r].slice();for(let c=k*3;c<9;c++)s.turnBaseGrid[r][c]=row[c+3]??"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}
+    if(s.edCell&&Number.isInteger(s.edCell.c)){if(Math.floor(s.edCell.c/3)===k)s.edCell=null;else if(Math.floor(s.edCell.c/3)>k)s.edCell.c-=3;}
+    for(let i=0;i<4;i++)if(!s.seats[i])s.players[i]="ИГРОК-"+(i+1);
+    if(!s.seats.some(Boolean))Object.assign(s,defSt());
+    else if(oldTurn===k){s.turn=nxtT(s,(k+3)%4);s.rc=0;s.frz=[false,false,false,false,false];s.rEnd=0;s.edCell=null;s.turnBaseGrid=s.grid.map(r=>r.slice());}
+    else if(oldTurn>k)s.turn=oldTurn-1;
   }
-}
-for(let j=0;j<4;j++){if(!s.seats[j])s.players[j]="ИГРОК-"+(j+1);}
-if(kicked&&!lock)await putR(s).catch(()=>{});
-return s;}catch(e){return null;}
+  async function getR(){
+    try{
+      const r=await fetch(DB+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)return null;
+      const d=await r.json();if(!d||!Array.isArray(d.grid)){const s=defSt(),actual=await putR(s);return Object.assign(defSt(),actual||s);}
+      const s=Object.assign(defSt(),d);
+      s.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>d.grid?.[r]?.[c]!=null?String(d.grid[r][c]):""));
+      s.players=Array.from({length:4},(_,i)=>d.players?.[i]?String(d.players[i]).slice(0,7):"ИГРОК-"+(i+1));
+      s.seats=Array.from({length:4},(_,i)=>d.seats?.[i]||null);
+      s.dice=Array.from({length:5},(_,i)=>Number(d.dice?.[i]??(i+1)));
+      s.frz=Array.from({length:5},(_,i)=>Boolean(d.frz?.[i]));
+      s.spd=Array.from({length:5},(_,i)=>Number(d.spd?.[i]||1));
+      s.diceOwner=Number.isInteger(d.diceOwner)?d.diceOwner:null;
+      return s;
+    }catch(e){return null;}
   }
-  async function putR(s){lock=true;s.ts=Date.now();st=s;hash=JSON.stringify({g:s.grid,p:s.players,s:s.seats,t:s.turn,d:s.dice,f:s.frz,r:s.rc,dg:s.dig});try{await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(s)});}finally{setTimeout(()=>{lock=false;},240);}}
-  const seenHb={};
-  function trackHb(s){if(!s||!Array.isArray(s.seats))return;const now=Date.now();for(let i=0;i<4;i++){const st0=s.seats[i];if(!st0||!st0.uid)continue;const hv=Number(st0.hb||0),rec=seenHb[st0.uid];if(!rec||rec.hb!==hv||st0.away===false&&!rec){seenHb[st0.uid]={hb:hv,ts:now};}else if(st0.away){rec.ts=Math.min(rec.ts,now-25000);}}}
-  const isAway=(seat,idx)=>{if(!seat||!seat.uid)return false;if(st&&typeof idx==="number"&&st.turn===idx&&st.rc>0)return false;if(seat.away===true)return true;const rec=seenHb[seat.uid];if(!rec){seenHb[seat.uid]={hb:Number(seat.hb||0),ts:Date.now()};return false;}return (Date.now()-rec.ts)>22000;};
+  async function putR(s){
+    lock=true;
+    try{
+      for(let n=0;n<5;n++){
+        const rr=await fetch(DB+"?t="+Date.now(),{cache:"no-store",headers:{"X-Firebase-ETag":"true"}});
+        if(!rr.ok)throw new Error("Firebase read failed");
+        const etag=rr.headers.get("ETag"),current=await rr.json();
+        if(current&&Array.isArray(current.grid))return current;
+        s.ts=Date.now();
+        const wr=await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":etag||"null_etag"},body:JSON.stringify(s)});
+        if(wr.status===412)continue;
+        if(!wr.ok)throw new Error("Firebase initialization failed");
+        st=s;return s;
+      }
+      throw new Error("Firebase initialization conflict");
+    }finally{setTimeout(()=>{lock=false;},240);}
+  }
+  const isAway=(seat,idx)=>{if(!seat||!seat.uid)return false;if(seat.away===true)return true;return Date.now()-Number(seat.lastSeen||seat.ping||0)>22000;};
   const cntF=(g,p)=>{let c=0;for(let r=0;r<16;r++)for(let k=0;k<3;k++)if((g[r][p*3+k]||"").trim()!=="")c++;return c;};
   const nxtT=(s,cur)=>{for(let k=1;k<=4;k++){const c=(cur+k)%4,seat=s.seats[c];if((seat||cntF(s.grid,c)>0)&&cntF(s.grid,c)<48)return c;}return cur;};
   function okDice(row,dice,rn,col){
@@ -69,22 +110,11 @@ function dieSVG(v,frz,foreign){
   window.leaveSeat = leaveSeat;
   async function leaveSeat(){
     if(st&&slot>=0&&slot<=3){
-      const s=await getR()||st,leaving=slot,oldTurn=s.turn;
-      if(s.seats[leaving]&&s.seats[leaving].uid===UID){
-        s.seats.splice(leaving,1);s.seats.push(null);
-        s.players.splice(leaving,1);s.players.push("ИГРОК-"+(s.players.length+1));if(Array.isArray(s.turnBaseGrid)){for(let r=0;r<16;r++){const bc=s.turnBaseGrid[r].slice();for(let c=leaving*3;c<9;c++)s.turnBaseGrid[r][c]=bc[c+3]||"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}}s.edCell=null;
-        for(let r=0;r<16;r++){
-          const cols=s.grid[r].slice();
-          for(let c=leaving*3;c<9;c++)s.grid[r][c]=cols[c+3]||"";
-          for(let c=9;c<12;c++)s.grid[r][c]="";
-        }
-        if(!s.seats.some(Boolean)){Object.assign(s,defSt());}
-        else if(oldTurn===leaving){s.turn=nxtT(s,(leaving+3)%4);s.rc=0;s.frz=Array(5).fill(false);s.rEnd=0;}
-        else{s.turn=oldTurn>leaving?oldTurn-1:oldTurn;}
-        await putR(s);
-      }
+      try{await mutateRoom(raw=>{const idx=(raw.seats||[]).findIndex(x=>x&&x.uid===UID);if(idx<0)return false;removeSeatData(raw,idx);});}catch(err){alert(err.message||"Не удалось покинуть стол");return;}
     }
-    UID="u_"+Math.random().toString(36).slice(2)+Date.now().toString(36);try{localStorage.setItem("pk_uid",UID);}catch(e){}slot=-1;edCell=null;savedNick="";MY_NAME="";try{localStorage.removeItem("pk_nick");localStorage.removeItem("pk_myname");}catch(e){}const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
+    UID="u_"+Math.random().toString(36).slice(2)+Date.now().toString(36);try{localStorage.setItem("pk_uid",UID);}catch(e){}
+    slot=-1;edCell=null;savedNick="";MY_NAME="";try{localStorage.removeItem("pk_nick");localStorage.removeItem("pk_myname");}catch(e){}
+    const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
     if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();if(typeof showSplash==="function")showSplash();
   }
   async function claimSeat(index,name){
@@ -98,7 +128,7 @@ function dieSVG(v,frz,foreign){
       const target=existing>=0?existing:index;
       if(raw.seats[target]&&raw.seats[target].uid!==UID)return {ok:false,occupied:true};
       raw.players[target]=name||raw.players[target]||("ИГРОК-"+(target+1));
-      raw.seats[target]={uid:UID,name:raw.players[target],away:false,ping:Date.now()};
+      raw.seats[target]={uid:UID,name:raw.players[target],away:false,ping:Date.now(),lastSeen:{".sv":"timestamp"},hb:1};
       const wr=await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":etag||"null_etag"},body:JSON.stringify(raw)});
       if(wr.status===412)continue;
       if(!wr.ok)throw new Error("Firebase write failed");
@@ -116,16 +146,10 @@ function dieSVG(v,frz,foreign){
   }
   let edSeat=-1,edSeatVal="",lobbyTimer=null,adminDelMode=false;
   async function kickSeatForce(idx){
-    const s=await getR()||st;if(!s)return;const oldT=s.turn;
-    s.seats.splice(idx,1);s.seats.push(null);s.players.splice(idx,1);s.players.push("ИГРОК-4");
-    for(let j=0;j<4;j++){if(!s.seats[j])s.players[j]="ИГРОК-"+(j+1);}
-    for(let r=0;r<16;r++){const cols=s.grid[r].slice();for(let c=idx*3;c<9;c++)s.grid[r][c]=cols[c+3]||"";for(let c=9;c<12;c++)s.grid[r][c]="";}
-    if(Array.isArray(s.turnBaseGrid)){for(let r=0;r<16;r++){const bc=s.turnBaseGrid[r].slice();for(let c=idx*3;c<9;c++)s.turnBaseGrid[r][c]=bc[c+3]||"";for(let c=9;c<12;c++)s.turnBaseGrid[r][c]="";}}
-    if(!s.seats.some(Boolean))Object.assign(s,defSt());
-    else if(oldT===idx){s.turn=nxtT(s,(idx+3)%4);s.rc=0;s.frz=Array(5).fill(false);s.rEnd=0;s.edCell=null;}
-    else if(oldT>idx)s.turn=oldT-1;
-    if(slot===idx){slot=-1;edCell=null;}else if(slot>idx&&slot<=3)slot--;
-    await putR(s);
+    const expected=st?.seats?.[idx]?.uid;if(!expected)return;
+    const tx=await mutateRoom(raw=>{if(raw.seats?.[idx]?.uid!==expected)return false;removeSeatData(raw,idx);});
+    if(!tx.ok)return;
+    if(slot>=0&&slot<=3){const old=slot,ni=(tx.state.seats||[]).findIndex(x=>x&&x.uid===UID);if(ni>=0){if(ni<old)shiftLocalColumnsLeft(old-ni);slot=ni;}else{slot=-1;edCell=null;}}
   }
   async function openLobby(){
     let m=document.getElementById("modal-onl-lobby");
@@ -162,9 +186,11 @@ function dieSVG(v,frz,foreign){
         }
       }
     };
-    const s0=await getR();if(!s0){list.innerHTML="Ошибка Firebase";return;}renderRows(s0);
+    let s0=await getR();if(!s0){list.innerHTML="Ошибка Firebase";return;}
+    if(hasExpiredSeat(s0)){await cleanupExpiredSeats();s0=await getR()||s0;}
+    renderRows(s0);
     if(lobbyTimer)clearInterval(lobbyTimer);
-    lobbyTimer=setInterval(async()=>{if(m.style.display==="none"){clearInterval(lobbyTimer);lobbyTimer=null;return;}const sn=await getR();if(sn)renderRows(sn);},1500);
+    lobbyTimer=setInterval(async()=>{if(m.style.display==="none"){clearInterval(lobbyTimer);lobbyTimer=null;return;}let sn=await getR();if(sn&&hasExpiredSeat(sn)){await cleanupExpiredSeats();sn=await getR()||sn;}if(sn)renderRows(sn);},1500);
   }
   window.openLobby=openLobby;
 
@@ -179,7 +205,7 @@ function dieSVG(v,frz,foreign){
     const r1=document.createElement("div");r1.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;";r1.append(btns[0],btns[1]);
     const mid=document.createElement("button");mid.id="btn-leave-table";mid.className="m-btn";mid.textContent="ПОКИНУТЬ СТОЛ";
     mid.style.cssText="width:100%;background:linear-gradient(180deg,#FFD54F 0%,#FF8F00 100%);color:#1a1000;border:2px solid #FFF8E1;font-weight:900;letter-spacing:1px;box-shadow:0 0 14px rgba(255,179,0,0.55);";
-    mid.onclick=async()=>{if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();const s=await getR()||st;if(s&&slot>=0&&slot<=3){s.seats[slot]=null;if(!s.seats.some(Boolean)){Object.assign(s,defSt());}else if(s.turn===slot){edCell=null;s.rc=0;s.frz=Array(5).fill(false);s.turn=nxtT(s,slot);}await putR(s);}slot=-1;if(typeof showSplash==="function")showSplash();};
+    mid.onclick=async()=>{if(typeof closeModal==="function")closeModal("modal-exit");if(typeof stopMusic==="function")stopMusic();if(slot>=0&&slot<=3){try{await mutateRoom(raw=>{const idx=(raw.seats||[]).findIndex(x=>x&&x.uid===UID);if(idx<0)return false;removeSeatData(raw,idx);});}catch(e){alert(e.message||"Не удалось покинуть стол");return;}}slot=-1;if(typeof showSplash==="function")showSplash();};
     const r2=document.createElement("div");r2.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px;";r2.append(btns[2],btns[3]);
     gr.append(r1,mid,r2);
   }
@@ -260,18 +286,32 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
       e.preventDefault();e.stopPropagation();
       if(myT&&!rolling&&st.rc>0&&st.rc<3){
         const i=+el.dataset.i;st.frz[i]=!st.frz[i];lastFrzTs=Date.now();lock=true;dock();
-        try{await fetch(DB.replace(/\/room\.json$/,"/room/frz.json"),{method:"PUT",body:JSON.stringify(st.frz)});}catch(err){}
-        pendingWrite=putR(st).catch(()=>{});setTimeout(()=>{lock=false;},1500);
+        pendingWrite=mutateRoom(raw=>{if(raw.turn!==slot||raw.seats?.[slot]?.uid!==UID||Number(raw.rc||0)<=0||Number(raw.rc||0)>=3||Number(raw.rEnd||0)>Date.now())return false;raw.frz=[...st.frz];}).then(tx=>{if(!tx.ok){st=Object.assign(defSt(),tx.state);syncUI(st,true);}}).catch(()=>{});setTimeout(()=>{lock=false;},1500);
       }
     });
     if(document.getElementById("onl-roll"))document.getElementById("onl-roll").onclick=roll4s;if(document.getElementById("onl-done"))document.getElementById("onl-done").onclick=passT;
   }
 
-  async function roll4s(){if(!st||slot!==st.turn||rolling||st.rc>=3)return;window.landKbdOpen=false;if(typeof portKbdVis!=="undefined")portKbdVis=false;fieldVisible=true;renderLocalVisibility();rolling=true;const nr=st.rc+1,sp=[0,1,2,3,4].map(()=>0.55+Math.random()*1.15),fin=st.dice.map((c,i)=>(st.frz[i]&&nr>1)?c:((crypto.getRandomValues(new Uint32Array(1))[0]%6)+1));st.rEnd=Date.now()+4000;st.spd=sp;st.rc=nr;await putR(st);anim(fin,sp,async()=>{st.dice=fin;st.diceOwner=slot;st.rEnd=0;rolling=false;await putR(st);dock();});}
+  async function roll4s(){
+    if(!st||slot!==st.turn||rolling||st.rc>=3)return;
+    window.landKbdOpen=false;if(typeof portKbdVis!=="undefined")portKbdVis=false;fieldVisible=true;renderLocalVisibility();rolling=true;
+    const sp=[0,1,2,3,4].map(()=>0.55+Math.random()*1.15);let fin=null;
+    try{
+      const tx=await mutateRoom(raw=>{
+        if(raw.turn!==slot||raw.seats?.[slot]?.uid!==UID||Number(raw.rc||0)>=3||Number(raw.rEnd||0)>Date.now())return false;
+        const nr=Number(raw.rc||0)+1;fin=Array.from({length:5},(_,i)=>(raw.frz?.[i]&&nr>1)?Number(raw.dice?.[i]||1):((crypto.getRandomValues(new Uint32Array(1))[0]%6)+1));
+        raw.rc=nr;raw.dice=fin;raw.diceOwner=slot;raw.spd=sp;raw.rEnd=Date.now()+4000;
+      });
+      if(!tx.ok){rolling=false;st=Object.assign(defSt(),tx.state);syncUI(st,true);dock();return;}
+      st=Object.assign(defSt(),tx.state);anim(fin,sp,()=>{rolling=false;syncUI(st,true);dock();});
+    }catch(err){rolling=false;alert(err.message||"Не удалось выполнить бросок");}
+  }
   function anim(fin,sp,cb){timers.forEach(clearInterval);timers=Array();const t0=Date.now();for(let i=0;i<5;i++){if(st.frz[i]&&st.rc>1)continue;const stop=t0+Math.round(4000*(0.68+0.32*(sp[i]/1.7)));timers.push(setInterval(()=>{st.dice[i]=Date.now()>=stop?fin[i]:(Math.floor(Math.random()*6)+1);const el=document.querySelector(`.onl-die[data-i="${i}"]`);if(el)el.innerHTML=dieSVG(st.dice[i],false);},Math.max(55,Math.round(95/sp[i]))));}setTimeout(()=>{timers.forEach(clearInterval);timers=Array();if(cb)cb();},4050);}
   const _rst=window.resetGame;
-  if(typeof _rst==="function"){window.resetGame=async function(){if(st){if(slot!==0){alert("Сброс таблицы доступен только Игроку 1!");return;}_rst.apply(this,arguments);edCell=null;st.edCell=null;st.grid=grid.map(rw=>[...rw]);st.turnBaseGrid=grid.map(rw=>[...rw]);st.rc=0;st.frz=[false,false,false,false,false];st.diceOwner=null;lock=true;dock();pendingWrite=putR(st).catch(()=>{});setTimeout(()=>{lock=false;},1500);}else{_rst.apply(this,arguments);}};}
+  if(typeof _rst==="function"){window.resetGame=async function(){if(st){if(slot!==0){alert("Сброс таблицы доступен только Игроку 1!");return;}_rst.apply(this,arguments);edCell=null;lock=true;dock();pendingWrite=mutateRoom(raw=>{if(raw.seats?.[0]?.uid!==UID)return false;raw.grid=grid.map(rw=>[...rw]);raw.turnBaseGrid=raw.grid.map(rw=>[...rw]);raw.turn=0;raw.rc=0;raw.rEnd=0;raw.frz=[false,false,false,false,false];raw.diceOwner=null;raw.edCell=null;}).then(tx=>{if(tx.ok){st=Object.assign(defSt(),tx.state);syncUI(st,true);}else if(tx.state){st=Object.assign(defSt(),tx.state);syncUI(st,true);}}).catch(()=>{}).finally(()=>{lock=false;});}else{_rst.apply(this,arguments);}};}
+  let passing=false;
   async function passT(){
+    if(passing)return;
     if(st&&slot===st.turn&&st.dig){
       if(st.rc<=0)return alert("Сначала сделайте бросок!");
       let filled=[];for(let rr=0;rr<16;rr++){for(let cc=slot*3;cc<slot*3+3;cc++){const bV=(window.turnBaseGrid&&window.turnBaseGrid[rr])?window.turnBaseGrid[rr][cc].trim():"";if(bV===""&&grid[rr][cc].trim()!=="")filled.push({r:rr,c:cc});}}
@@ -280,25 +320,26 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
       if(filled.length>1){for(const x of filled){if(x.r!==kp.r||x.c!==kp.c){grid[x.r][x.c]="";if(st.grid&&st.grid[x.r])st.grid[x.r][x.c]="";}}if(typeof refreshAll==="function")refreshAll();}
       edCell={r:kp.r,c:kp.c};
     }
-    if(!st||slot<0||slot>3||rolling)return;
+    if(!st||slot<0||slot>3||rolling||passing)return;
     if(st.dig&&!edCell)return alert("Сначала запишите очки в свою колонку!");
-    try{await pendingWrite;}catch(e){}
+    passing=true;try{await pendingWrite;}catch(e){}
     let committed=false,latest=null;
     for(let attempt=0;attempt<5&&!committed;attempt++){
-      const rr=await fetch(DB+"?t="+Date.now(),{cache:"no-store",headers:{"X-Firebase-ETag":"true"}});
-      if(!rr.ok)throw new Error("Firebase read failed");
+      let rr;try{rr=await fetch(DB+"?t="+Date.now(),{cache:"no-store",headers:{"X-Firebase-ETag":"true"}});}catch(err){passing=false;throw err;}
+      if(!rr.ok){passing=false;throw new Error("Firebase read failed");}
       const etag=rr.headers.get("ETag"),raw=await rr.json();
-      if(!raw||raw.turn!==slot||!raw.seats||raw.seats[slot]?.uid!==UID){latest=raw;break;}
-      if(st.dig&&edCell){const locVal=String(grid?.[edCell.r]?.[edCell.c]??"").trim();if(!locVal||!isAllowedVal(edCell.r,edCell.c,locVal,false)){latest=raw;break;}}
+      if(!raw||raw.turn!==slot||!raw.seats||raw.seats[slot]?.uid!==UID||Number(raw.rc||0)<=0&&raw.dig||Number(raw.rEnd||0)>Date.now()){latest=raw;break;}
+      st=Object.assign(defSt(),raw);
+      if(st.dig&&edCell){if(edCell.r<0||edCell.r>=16||edCell.c<slot*3||edCell.c>=slot*3+3){latest=raw;break;}const locVal=String(grid?.[edCell.r]?.[edCell.c]??"").trim();if(!locVal||!isAllowedVal(edCell.r,edCell.c,locVal,false)){latest=raw;break;}}
       const next=Object.assign(defSt(),raw);next.grid=Array.from({length:16},(_,r)=>Array.from({length:12},(_,c)=>raw.grid?.[r]?.[c]!=null?String(raw.grid[r][c]):""));
       if(edCell){next.grid[edCell.r][edCell.c]=String(grid[edCell.r][edCell.c]??"").trim();}next.turn=nxtT(next,slot);next.rc=0;next.frz=Array(5).fill(false);next.rEnd=0;next.edCell=null;next.turnBaseGrid=next.grid.map(rw=>[...rw]);
-      const wr=await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":etag||"null_etag"},body:JSON.stringify(next)});
+      let wr;try{wr=await fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":etag||"null_etag"},body:JSON.stringify(next)});}catch(err){passing=false;throw err;}
       if(wr.status===412)continue;
-      if(!wr.ok)throw new Error("Firebase write failed");
+      if(!wr.ok){passing=false;throw new Error("Firebase write failed");}
       latest=next;committed=true;
     }
-    if(!committed){if(latest){st=Object.assign(defSt(),latest);syncUI(st,true);}return;}
-    edCell=null;st=latest;
+    if(!committed){if(latest){st=Object.assign(defSt(),latest);syncUI(st,true);}passing=false;return;}
+    edCell=null;passing=false;st=latest;
     if(typeof portKbdVis!=="undefined")portKbdVis=false;const pk=document.getElementById("port-kbd-overlay");if(pk)pk.style.display="none";
     if(typeof selR!=="undefined"){selR=-1;selC=-1;}dock();syncUI(st,true);
   }
@@ -327,9 +368,11 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
     });
     const sw=document.getElementById("sw-onl-dice"),lr=document.getElementById("lbl-dice-real"),ld=document.getElementById("lbl-dice-dig");if(sw)sw.classList.toggle("on",Boolean(s.dig));if(lr)lr.classList.toggle("act",!s.dig);if(ld)ld.classList.toggle("act",Boolean(s.dig));dock();
   }
-  const pushNow=()=>{if(st&&slot>=0&&slot<=3){st.grid=grid.map(w=>w.slice());st.players=players.slice();if(st.seats[slot])st.seats[slot].ping=Date.now();pendingWrite=putR(st).catch(()=>{});}};
-  const sendAway=aw=>{if(!st||slot<0||slot>3||!st.seats[slot])return;st.seats[slot].away=aw;st.seats[slot].ping=Date.now();fetch(DB,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(st),keepalive:true}).catch(()=>{});};
-  document.addEventListener("visibilitychange",()=>sendAway(document.visibilityState!=="visible"));
+  let lastUserActivity=Date.now();
+  ["pointerdown","keydown","touchstart","click"].forEach(ev=>document.addEventListener(ev,()=>{lastUserActivity=Date.now();},{passive:true}));
+  const pushNow=()=>{if(st&&slot>=0&&slot<=3){pendingWrite=mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID||raw.turn!==slot)return false;for(let r=0;r<16;r++)for(let c=slot*3;c<slot*3+3;c++)raw.grid[r][c]=grid[r][c]??"";raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].away=false;}).catch(()=>{});}};
+  const sendAway=aw=>{if(slot<0||slot>3)return;mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=Boolean(aw);if(!aw){raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};}}).catch(()=>{});};
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")lastUserActivity=Date.now();sendAway(document.visibilityState!=="visible");});
   window.addEventListener("pagehide",()=>sendAway(true));
   function isAllowedVal(r,c,raw,partial){
     const s=String(raw||"").trim();if(!s)return true;
@@ -427,33 +470,42 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     b.textContent=`СВЯЗЬ ПОТЕРЯНА ${mm}:${ss}`;
   }
   async function forceLocalKick(){
-    try{
-      const s=await getR();
-      if(s&&Array.isArray(s.seats)){
-        const idx=s.seats.findIndex(x=>x&&x.uid===UID);
-        if(idx>=0){
-          const oldT=s.turn;
-          s.seats.splice(idx,1);s.seats.push(null);
-          s.players.splice(idx,1);s.players.push("ИГРОК-"+(s.players.length+1));
-          for(let r=0;r<16;r++){const cols=s.grid[r].slice();for(let c=idx*3;c<9;c++)s.grid[r][c]=cols[c+3]||"";for(let c=9;c<12;c++)s.grid[r][c]="";}
-          if(!s.seats.some(Boolean)){Object.assign(s,defSt());}
-          else if(oldT===idx){s.turn=nxtT(s,(idx+3)%4);s.rc=0;s.frz=Array(5).fill(false);s.rEnd=0;s.edCell=null;}
-          else if(oldT>idx){s.turn=oldT-1;}
-          await putR(s);
-        }
-      }
-    }catch(e){}
+    try{await mutateRoom(raw=>{const idx=(raw.seats||[]).findIndex(x=>x&&x.uid===UID);if(idx>=0)removeSeatData(raw,idx);});}catch(e){}
     lostSince=0;try{localStorage.removeItem("pk_lost_ts");localStorage.removeItem("pk_nick");localStorage.removeItem("pk_myname");}catch(e){}
     updLostBanner(0);slot=-1;edCell=null;savedNick="";MY_NAME="";
     for(let r=0;r<16;r++)for(let c=0;c<12;c++)if(typeof grid!=="undefined")grid[r][c]="";
-    if(typeof refreshAll==="function")refreshAll();
-    const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
+    if(typeof refreshAll==="function")refreshAll();const d=document.getElementById("onl-dice-dock");if(d)d.style.display="none";
     if(typeof stopMusic==="function")stopMusic();if(typeof showSplash==="function")showSplash();
     setTimeout(()=>alert("Вы были отключены от стола за 5 минут отсутствия!"),200);
   }
+  function shiftLocalColumnsLeft(count){
+    if(!count||count<1)return;
+    for(let r=0;r<16;r++){
+      const row=grid[r].slice();
+      for(let c=0;c<12;c++)grid[r][c]=(c<12-count*3)?(row[c+count*3]??""):"";
+    }
+    if(Array.isArray(window.turnBaseGrid))for(let r=0;r<16;r++){
+      const row=window.turnBaseGrid[r].slice();
+      for(let c=0;c<12;c++)window.turnBaseGrid[r][c]=(c<12-count*3)?(row[c+count*3]??""):"";
+    }
+    if(edCell&&Number.isInteger(edCell.c))edCell.c-=count*3;
+    if(typeof refreshAll==="function")refreshAll();
+  }
+  function hasExpiredSeat(s){return Boolean(s&&Array.isArray(s.seats)&&s.seats.some(x=>x&&x.uid&&Date.now()-Number(x.lastSeen||x.ping||0)>=300000));}
+  async function cleanupExpiredSeats(){
+    const now=Date.now();
+    try{const tx=await mutateRoom(raw=>{
+      if(!Array.isArray(raw.seats))return false;
+      const expired=[];for(let i=3;i>=0;i--){const seat=raw.seats[i];if(seat&&seat.uid&&now-Number(seat.lastSeen||seat.ping||0)>=300000)expired.push(i);}
+      if(!expired.length)return false;
+      for(const idx of expired)removeSeatData(raw,idx);
+    });
+      if(tx.ok&&slot>=0&&slot<=3){const old=slot,ni=(tx.state.seats||[]).findIndex(x=>x&&x.uid===UID);if(ni>=0){if(ni<old)shiftLocalColumnsLeft(old-ni);slot=ni;}else if(slot>=0){forceLocalKick();}}
+    }catch(e){}
+  }
   document.addEventListener("visibilitychange",()=>{
     if(slot>=0&&slot<=3){
-      if(document.visibilityState!=="visible"){if(!lostSince){lostSince=Date.now();try{localStorage.setItem("pk_lost_ts",String(lostSince));}catch(e){}}if(st&&st.seats&&st.seats[slot]&&st.seats[slot].uid===UID){st.seats[slot].away=true;putR(st).catch(()=>{});}}
+      if(document.visibilityState!=="visible"){if(!lostSince){lostSince=Date.now();try{localStorage.setItem("pk_lost_ts",String(lostSince));}catch(e){}}}
       else if(lostSince&&(Date.now()-lostSince>=300000)){forceLocalKick();}
     }
   });
@@ -461,16 +513,20 @@ if(typeof buildUI==="function"&&!buildUI._onlSync){const _ob=buildUI;buildUI=fun
     mountSw();
     if(slot>=0&&slot<=3&&lostSince){
       const el=Date.now()-lostSince;
-      if(el>=300000){forceLocalKick();return;}
       if(el>=22000)updLostBanner(el);
     }
     if(lock||rolling||slot===-1)return;
     const s=await getR();
     if(!s){if(slot>=0&&slot<=3&&!lostSince){lostSince=Date.now();try{localStorage.setItem("pk_lost_ts",String(lostSince));}catch(e){}}return;}
-    if(slot>=0&&slot<=3&&!s.seats.some(x=>x&&x.uid===UID)){forceLocalKick();return;}
+    const ownIndex=(s.seats||[]).findIndex(x=>x&&x.uid===UID);
+    if(slot>=0&&slot<=3&&ownIndex<0){forceLocalKick();return;}
+    if(ownIndex>=0){if(slot>=0&&slot<=3&&ownIndex<slot)shiftLocalColumnsLeft(slot-ownIndex);slot=ownIndex;}
     if(document.visibilityState==="visible"&&lostSince){lostSince=0;try{localStorage.removeItem("pk_lost_ts");}catch(e){}updLostBanner(0);}
     const pr=(st&&st.rEnd)||0;st=s;
-    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-(s.seats[slot].ping||0)>2500){s.seats[slot].away=false;s.seats[slot].ping=Date.now();s.seats[slot].hb=(Number(s.seats[slot].hb||0)+1);seenHb[UID]={hb:s.seats[slot].hb,ts:Date.now()};putR(s);}
-    if(s.rEnd>Date.now()&&s.rEnd!==pr&&slot!==s.turn){rolling=true;anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);});}else syncUI(s,false);
+    if(slot>=0&&slot<=3&&s.seats[slot]&&s.seats[slot].uid===UID&&document.visibilityState==="visible"&&Date.now()-lastUserActivity<300000&&Date.now()-Number(s.seats[slot].lastSeen||s.seats[slot].ping||0)>2500){
+      mutateRoom(raw=>{if(raw.seats?.[slot]?.uid!==UID)return false;raw.seats[slot].away=false;raw.seats[slot].ping=Date.now();raw.seats[slot].lastSeen={".sv":"timestamp"};raw.seats[slot].hb=(Number(raw.seats[slot].hb||0)+1);}).catch(()=>{});
+    }
+    if(Math.random()<0.12)cleanupExpiredSeats();
+    if(s.rEnd>Date.now()-4500&&s.rEnd!==pr&&slot!==s.turn){rolling=true;anim(s.dice,s.spd,()=>{rolling=false;syncUI(st,true);});}else syncUI(s,false);
   },900);
 })();
