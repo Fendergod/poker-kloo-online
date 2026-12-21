@@ -170,7 +170,7 @@ function dieSVG(v,frz,foreign){
   }
   function updateTurnVoteUI(s){
     let el=document.getElementById("onl-turn-vote");const v=s?.turnVote,t=Number(v?.target),nm=s?.players?.[t]||("ИГРОК-"+(t+1));
-    if(!v||t<0||t>3||slot===t){if(el)el.remove();return;}
+    if(!v||t<0||t>3||(slot===t&&v.mode==="vote")){if(el)el.remove();return;}
     if(!el){el=document.createElement("div");el.id="onl-turn-vote";el.style.cssText="position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.86);display:flex;align-items:center;justify-content:center;padding:14px;";document.body.appendChild(el);}
     const css="background:#171717;border:2px solid #FFD54F;border-radius:16px;padding:18px;width:100%;max-width:390px;max-height:85vh;overflow:auto;color:#FFF;font-family:'BookmanLocal',serif;text-align:center;";
     if(v.mode==="cooldown"){const n=Math.max(0,Number(v.until)-Date.now()),mm=String(Math.floor(n/60000)).padStart(2,"0"),ss=String(Math.floor(n%60000/1000)).padStart(2,"0");el.innerHTML='<div style="'+css+'"><b style="color:#FFD54F;">'+nm+' — ОЖИДАНИЕ</b><div style="font-size:52px;font-weight:900;margin:12px;">'+mm+':'+ss+'</div><div>'+(v.reason==="split"?"Мнения разделились. Игрок остаётся.":"Подождать ещё 5 минут.")+'</div></div>';return;}
