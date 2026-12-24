@@ -614,11 +614,20 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
     <div id="leader-list" class="slot-list"></div>
   </div>
 </div>
-<div id="modal-congrats" class="modal-bg">
-  <div class="modal-box" style="max-width:480px; text-align:center">
-    <div class="m-title" style="font-size:22px">ПОЗДРАВЛЯЮ!</div>
-    <div style="height:2px; background:#FFEA00"></div>
-    <div id="congrats-text" style="font-size:18px; font-weight:bold; line-height:1.4"></div>
+<style id="kloo-pc-winner-style">
+.kloo-pc-congrats-modal{z-index:10060!important}
+.kloo-pc-congrats-box{max-width:480px!important;width:min(92vw,480px)!important;text-align:center!important}
+.kloo-pc-congrats-title{font-size:22px!important}
+.kloo-pc-congrats-winners{font-size:18px;font-weight:bold;line-height:1.2;color:#F5D77F;overflow-wrap:anywhere;margin-top:-8px}
+.kloo-pc-congrats-rule{height:2px;background:#FFEA00;width:100%}
+.kloo-pc-congrats-text{font-size:18px;font-weight:bold;line-height:1.4;color:#FFF;overflow-wrap:anywhere}
+</style>
+<div id="modal-congrats" class="modal-bg kloo-pc-congrats-modal">
+  <div class="modal-box kloo-pc-congrats-box">
+    <div class="m-title kloo-pc-congrats-title">ПОЗДРАВЛЯЮ!</div>
+    <div id="congrats-winners" class="kloo-pc-congrats-winners"></div>
+    <div class="kloo-pc-congrats-rule"></div>
+    <div id="congrats-text" class="kloo-pc-congrats-text"></div>
     <button class="m-btn" style="background:#008040; align-self:center; padding:10px 42px" onclick="closeCongrats()">ОК</button>
   </div>
 </div>
@@ -1077,7 +1086,17 @@ function refreshAll() {
   for (let p=0;p<4;p++) document.getElementById(`pname-${p}`)?.classList.toggle("leader", actP.includes(p)&&gT[p]===bGt&&bGt>0);
   saveAuto();
   if (finishTimer) clearTimeout(finishTimer);
-  if (!viewOnly && actP.length && allFin) { const ab=actP.filter(p=>gT[p]>200); if (ab.length) { const mx=Math.max(...ab.map(p=>gT[p])); finishTimer=setTimeout(()=>checkLeaderboard(ab.find(p=>gT[p]===mx),mx),2000); } }
+  if (!viewOnly && actP.length && allFin) {
+    const mx=Math.max(...actP.map(p=>gT[p]));
+    const winners=actP.filter(p=>gT[p]===mx);
+    if(mx>200) finishTimer=setTimeout(()=>checkLeaderboard(winners[0],mx,winners),2000);
+    else if(isKlooPCBrowser()) finishTimer=setTimeout(()=>{
+      const snap=JSON.stringify(grid);
+      if(gameAwarded&&snap===lastAwardedGrid)return;
+      gameAwarded=true;lastAwardedGrid=snap;saveAuto();
+      showKlooPcWinnerNotice("winner",winners,mx,0);
+    },2000);
+  }
 }
 function toggleThemeQuick() { if (!viewOnly) { setCfg({theme:getCfg().theme==="dark"?"light":"dark"}); buildUI(); } }
 function toggleSoundQuick() { if (!viewOnly) { const n=!getCfg().keySound; setCfg({keySound:n}); if (n) playKeySound(true); document.querySelectorAll('.vkey[data-kind="sound"]').forEach(el=>el.innerHTML=svgIcon("sound")); } }
@@ -1133,7 +1152,36 @@ function checkLeaderboard(pIdx,score) {
   const rank=items.findIndex(x=>x.key===sessionId)+1;
   if (rank>0) { document.getElementById("congrats-text").innerHTML=`ВАША ПАРТИЯ ПОПАЛА<br>В СПИСОК ЛИДЕРОВ<br>НА ${rank} МЕСТО`; openModal("modal-congrats"); try{const f=new Audio("fanfare.mp3");f.volume=0.95;f.play().catch(()=>{});}catch(e){} }
 }
-function closeCongrats() { closeModal("modal-congrats"); }
+async function closeCongrats() {
+  closeModal("modal-congrats");
+  if(!isKlooPCBrowser())return;
+  gameAwarded=false;lastAwardedGrid="";
+  if(finishTimer)clearTimeout(finishTimer);
+  try{
+    if(typeof window.restartKlooGameAfterCongrats==="function")await window.restartKlooGameAfterCongrats();
+    else if(typeof resetGame==="function")await resetGame();
+    portRound=0;
+    const rb=document.getElementById("port-rnd-btn");if(rb)rb.src="icons/port_round1.png";
+    const rl=document.getElementById("port-rnd-lbl");if(rl)rl.textContent="ИТОГИ РАУНДА №1";
+  }catch(err){alert(err&&err.message?err.message:"Не удалось начать новую партию.");}
+}
+function isKlooPCBrowser(){return !/(Android|iPhone|iPod|iPad)/i.test(navigator.userAgent||"");}
+function showKlooPcWinnerNotice(kind,winnerIndexes,score,rank){
+  if(!isKlooPCBrowser())return false;
+  const indexes=Array.isArray(winnerIndexes)?winnerIndexes:[];
+  const names=indexes.map(i=>String(players[i]||("ИГРОК-"+(i+1))).trim()).filter(Boolean);
+  if(!names.length)return false;
+  const line=(names.length>1?"ПОБЕДИЛИ ":"ПОБЕДИЛ ")+names.join(" И ")+"!";
+  const winners=document.getElementById("congrats-winners");
+  const body=document.getElementById("congrats-text");
+  if(winners)winners.textContent=line;
+  if(body){
+    if(kind==="leader")body.innerHTML="С "+Number(score)+" ОЧКАМИ!<br><br>ВАША ПАРТИЯ ПОПАЛА<br>В СПИСОК ЛИДЕРОВ<br>НА "+Number(rank)+" МЕСТО";
+    else body.innerHTML="С "+Number(score)+" ОЧКАМИ!";
+  }
+  openModal("modal-congrats");
+  return true;
+}
 function openLeaders() {
   const box=document.getElementById("leader-list"); box.innerHTML=""; const items=getLeaders(), md=["🥇","🥈","🥉"];
   for (let i=0;i<10;i++) {
@@ -1245,7 +1293,7 @@ saveAuto = function() {
   _origSaveAuto();
 };
 
-checkLeaderboard = function(pIdx, score) {
+checkLeaderboard = function(pIdx, score, winnerIndexes) {
   if (viewOnly || splashVisible) return;
   const curSnap = JSON.stringify(grid);
   if (gameAwarded && curSnap === lastAwardedGrid) return;
@@ -1270,8 +1318,12 @@ checkLeaderboard = function(pIdx, score) {
 
   const rank = items.findIndex(x => x.key === newKey) + 1;
   if (rank > 0) {
-    document.getElementById("congrats-text").innerHTML = `ВАША ПАРТИЯ ПОПАЛА<br>В СПИСОК ЛИДЕРОВ<br>НА ${rank} МЕСТО`;
-    openModal("modal-congrats");
+    const shown=showKlooPcWinnerNotice("leader",Array.isArray(winnerIndexes)&&winnerIndexes.length?winnerIndexes:[pIdx],score,rank);
+    if(!shown){
+      const wn=document.getElementById("congrats-winners");if(wn)wn.textContent="";
+      document.getElementById("congrats-text").innerHTML = `ВАША ПАРТИЯ ПОПАЛА<br>В СПИСОК ЛИДЕРОВ<br>НА ${rank} МЕСТО`;
+      openModal("modal-congrats");
+    }
     try { const f = new Audio("fanfare.mp3"); f.volume = 0.8; f.play().catch(()=>{}); } catch(e) {}
   }
 };
@@ -1649,7 +1701,7 @@ html, body, #splash, #root, #stage { width: 100vw !important; height: 100dvh !im
 })();
 </script>
 <script>(function(){const _sc=window.selectCell;if(typeof _sc==="function"){window.selectCell=function(r,c){_sc.apply(this,arguments);if(typeof selR!=="undefined"&&selR>=0&&!document.getElementById("stage")?.classList.contains("port")){window.landKbdOpen=true;const lp=document.getElementById("land-pad"),od=document.getElementById("onl-dice-dock");if(lp){lp.style.setProperty("display","grid","important");const sb=lp.querySelector('.vkey[data-kind="sound"]');if(sb){sb.dataset.kbdControl="1";sb.innerHTML=`<img src="icons/port_kbd.png" style="max-width:86%;max-height:86%;object-fit:contain;pointer-events:none;">`;}}if(od)od.style.setProperty("display","none","important");}};}const _dbl=window.onCellDblClick;if(typeof _dbl==="function"){window.onCellDblClick=function(r,c){if(typeof grid!=="undefined"&&grid[r]&&grid[r][c]!==undefined){const b=grid[r][c];_dbl.apply(this,arguments);if(grid[r][c]!==b&&typeof sanitizeCell==="function")sanitizeCell(r,c);}else{_dbl.apply(this,arguments);}};}})();</script>
-<script src="online_engine.js?v=154"></script>
+<script src="online_engine.js?v=155"></script>
 
 <style id="v158-main-menu-icons-fix">
 /* Keep the splash background hidden as an img only; foreground controls stay visible. */
