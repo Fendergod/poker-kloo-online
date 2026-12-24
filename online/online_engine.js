@@ -342,16 +342,19 @@ function dock(){const _isP0=document.getElementById("stage")?.classList.contains
         const congratsRestart=window.__klooCongratsRestart===true;
         if(slot!==0&&!congratsRestart){alert("Сброс таблицы доступен только Игроку 1!");return false;}
         _rst.apply(this,arguments);edCell=null;rolling=false;timers.forEach(clearInterval);timers=Array();lock=true;dock();
-        window.turnBaseGrid=grid.map(rw=>[...rw]);
+        if(congratsRestart)window.turnBaseGrid=grid.map(rw=>[...rw]);
         let resetOk=false;
         pendingWrite=mutateRoom(raw=>{
           if(!congratsRestart&&raw.seats?.[0]?.uid!==UID)return false;
           raw.grid=grid.map(rw=>[...rw]);raw.turnBaseGrid=raw.grid.map(rw=>[...rw]);
-          raw.turn=0;raw.dig=true;raw.dice=[1,2,3,4,5];raw.spd=[1,1,1,1,1];
-          raw.rc=0;raw.firstDice=null;raw.rEnd=0;raw.frz=[false,false,false,false,false];
-          raw.diceOwner=null;raw.edCell=null;raw.rollSeq=(Number(raw.rollSeq)||0)+1;raw.rollStartedAt=Date.now()-5000;
+          raw.turn=0;raw.rc=0;raw.firstDice=null;raw.rEnd=0;raw.frz=[false,false,false,false,false];
+          raw.diceOwner=null;raw.edCell=null;
+          if(congratsRestart){
+            raw.dig=true;raw.dice=[1,2,3,4,5];raw.spd=[1,1,1,1,1];
+            raw.rollSeq=(Number(raw.rollSeq)||0)+1;raw.rollStartedAt=Date.now()-5000;
+          }
         }).then(tx=>{
-          if(tx.ok){st=Object.assign(defSt(),tx.state);lastSeenRollSeq=Number(st.rollSeq)||0;syncUI(st,true);resetOk=true;}
+          if(tx.ok){st=Object.assign(defSt(),tx.state);if(congratsRestart)lastSeenRollSeq=Number(st.rollSeq)||0;syncUI(st,true);resetOk=true;}
           else if(tx.state){st=Object.assign(defSt(),tx.state);syncUI(st,true);}
         }).catch(()=>{}).finally(()=>{lock=false;});
         await pendingWrite;
