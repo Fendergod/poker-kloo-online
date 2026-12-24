@@ -615,19 +615,17 @@ html, body { width: 100%; height: 100%; background: #000; overflow: hidden; font
   </div>
 </div>
 <style id="kloo-pc-winner-style">
-.kloo-pc-congrats-modal{z-index:10060!important}
-.kloo-pc-congrats-box{max-width:480px!important;width:min(92vw,480px)!important;text-align:center!important}
-.kloo-pc-congrats-title{font-size:22px!important}
-.kloo-pc-congrats-winners{font-size:18px;font-weight:bold;line-height:1.2;color:#F5D77F;overflow-wrap:anywhere;margin-top:-8px}
-.kloo-pc-congrats-rule{height:2px;background:#FFEA00;width:100%}
-.kloo-pc-congrats-text{font-size:18px;font-weight:bold;line-height:1.4;color:#FFF;overflow-wrap:anywhere}
+body.kloo-pc-browser .kloo-pc-congrats-modal{z-index:10060!important}
+body.kloo-pc-browser .kloo-pc-congrats-box{max-width:480px!important;width:min(92vw,480px)!important;text-align:center!important}
+body.kloo-pc-browser .kloo-pc-congrats-winners{font-size:18px;font-weight:bold;line-height:1.2;color:#F5D77F;overflow-wrap:anywhere;margin-top:-8px}
+body.kloo-pc-browser .kloo-pc-congrats-text{font-size:18px;font-weight:bold;line-height:1.4;color:#FFF;overflow-wrap:anywhere}
 </style>
 <div id="modal-congrats" class="modal-bg kloo-pc-congrats-modal">
-  <div class="modal-box kloo-pc-congrats-box">
-    <div class="m-title kloo-pc-congrats-title">ПОЗДРАВЛЯЮ!</div>
-    <div id="congrats-winners" class="kloo-pc-congrats-winners"></div>
-    <div class="kloo-pc-congrats-rule"></div>
-    <div id="congrats-text" class="kloo-pc-congrats-text"></div>
+  <div class="modal-box kloo-pc-congrats-box" style="max-width:480px;text-align:center">
+    <div class="m-title kloo-pc-congrats-title" style="font-size:22px">ПОЗДРАВЛЯЮ!</div>
+    <div id="congrats-winners" class="kloo-pc-congrats-winners" style="display:none"></div>
+    <div class="kloo-pc-congrats-rule" style="height:2px;background:#FFEA00;width:100%"></div>
+    <div id="congrats-text" class="kloo-pc-congrats-text" style="font-size:18px;font-weight:bold;line-height:1.4"></div>
     <button class="m-btn" style="background:#008040; align-self:center; padding:10px 42px" onclick="closeCongrats()">ОК</button>
   </div>
 </div>
@@ -1167,6 +1165,7 @@ async function closeCongrats() {
   }catch(err){alert(err&&err.message?err.message:"Не удалось начать новую партию.");}
 }
 function isKlooPCBrowser(){return !/(Android|iPhone|iPod|iPad)/i.test(navigator.userAgent||"");}
+if(isKlooPCBrowser())document.body.classList.add("kloo-pc-browser");
 function showKlooPcWinnerNotice(kind,winnerIndexes,score,rank){
   if(!isKlooPCBrowser())return false;
   const indexes=Array.isArray(winnerIndexes)?winnerIndexes:[];
@@ -1175,7 +1174,7 @@ function showKlooPcWinnerNotice(kind,winnerIndexes,score,rank){
   const line=(names.length>1?"ПОБЕДИЛИ ":"ПОБЕДИЛ ")+names.join(" И ")+"!";
   const winners=document.getElementById("congrats-winners");
   const body=document.getElementById("congrats-text");
-  if(winners)winners.textContent=line;
+  if(winners){winners.textContent=line;winners.style.display="block";}
   if(body){
     if(kind==="leader")body.innerHTML="С "+Number(score)+" ОЧКАМИ!<br><br>ВАША ПАРТИЯ ПОПАЛА<br>В СПИСОК ЛИДЕРОВ<br>НА "+Number(rank)+" МЕСТО";
     else body.innerHTML="С "+Number(score)+" ОЧКАМИ!";
@@ -1321,7 +1320,7 @@ checkLeaderboard = function(pIdx, score, winnerIndexes) {
   if (rank > 0) {
     const shown=showKlooPcWinnerNotice("leader",Array.isArray(winnerIndexes)&&winnerIndexes.length?winnerIndexes:[pIdx],score,rank);
     if(!shown){
-      const wn=document.getElementById("congrats-winners");if(wn)wn.textContent="";
+      const wn=document.getElementById("congrats-winners");if(wn){wn.textContent="";wn.style.display="none";}
       document.getElementById("congrats-text").innerHTML = `ВАША ПАРТИЯ ПОПАЛА<br>В СПИСОК ЛИДЕРОВ<br>НА ${rank} МЕСТО`;
       openModal("modal-congrats");
     }
