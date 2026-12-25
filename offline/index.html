@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<link rel="icon" type="image/png" sizes="512x512" href="../icon-512.png">
+<link rel="apple-touch-icon" href="../icon-512.png">
+<link rel="manifest" href="../manifest.json">
+<meta name="theme-color" content="#000000">
 <title>Покер на костях</title>
 <style>html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden;}</style>
 <script>
@@ -13,9 +17,9 @@
   var isIPad = /iPad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
   var minSide = Math.min(window.screen.width || window.innerWidth, window.screen.height || window.innerHeight);
-  var target = "tablet.html?v=44";
-  if (isIPhone) target = "ios.html?v=43";
-  else if (isTouch && !isIPad && minSide < 600) target = "mobile.html?v=43";
+  var target = "tablet.html?v=59";
+  if (isIPhone) target = "ios.html?v=55";
+  else if (isTouch && !isIPad && minSide < 600) target = "mobile.html?v=67";
 
   // Обновление офлайн-кэша не должно блокировать запуск: даём SW
   // короткое окно на обновление, затем открываем игру даже без сети.
@@ -23,9 +27,11 @@
   if (!("serviceWorker" in navigator)) { go(); return; }
 
   var finished = false;
-  var timer = setTimeout(function(){ if (!finished) { finished = true; go(); } }, 1400);
-  navigator.serviceWorker.register("./sw.js").then(function(reg){
-    return reg.update().catch(function(){});
+  var timer = setTimeout(function(){ if (!finished) { finished = true; go(); } }, 7000);
+  navigator.serviceWorker.register("../sw.js", { scope: "../" }).then(function(reg){
+    return reg.update().catch(function(){}).then(function(){
+      return navigator.serviceWorker.ready.catch(function(){});
+    });
   }).catch(function(){}).then(function(){
     if (!finished) {
       finished = true;
